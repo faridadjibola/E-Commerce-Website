@@ -6,6 +6,7 @@ import { verifyUser } from '../../../lib/users'
 const BACKEND_BASE = (process.env.NEXT_PUBLIC_API_BASE || 'https://tochiwears-backend.onrender.com').replace(/\/+$/, '')
 
 export default NextAuth({
+  secret: process.env.NEXTAUTH_SECRET,
   providers: [
     CredentialsProvider({
       name: 'Credentials',
