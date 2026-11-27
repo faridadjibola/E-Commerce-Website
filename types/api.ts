@@ -1,3 +1,14 @@
+export type ProductVariant = {
+  id: string
+  sku: string
+  size?: string | null
+  colour?: string | null
+  priceKobo: number
+  compareAtPriceKobo?: number | null
+  active?: boolean
+  availableQty?: string | number
+}
+
 export type Product = {
   id: string
   name: string
@@ -13,21 +24,32 @@ export type Product = {
   description: string
   sizes?: string[]
   colors?: string[]
+  variantId?: string
+  variants?: ProductVariant[]
 }
 
 export type User = {
   id: string
   name: string
   email: string
+  role?: string
 }
 
 export type CartItem = {
+  id?: string
   productId: string
+  variantId?: string
   quantity: number
+  name?: string
+  price?: number
+  image?: string
+  size?: string | null
+  colour?: string | null
 }
 
 export type OrderItem = {
   productId: string
+  variantId?: string
   name: string
   price: number
   quantity: number
@@ -42,11 +64,22 @@ export type Order = {
   total: number
   status: string
   createdAt: string
+  address?: {
+    fullName?: string
+    phone?: string
+    addressLine?: string
+    city?: string
+    state?: string
+    country?: string
+  }
+  payment?: {
+    method?: string
+  }
 }
 
 export type CreateOrderRequest = {
   userId?: string
-  items: { productId: string; quantity: number }[]
+  items: { productId: string; variantId?: string; quantity: number }[]
   address: {
     fullName: string
     phone: string
@@ -54,10 +87,13 @@ export type CreateOrderRequest = {
     city: string
     state: string
     country: string
+    postalCode?: string
   }
   payment: {
     method: 'paystack' | 'opay' | 'card' | 'bank' | 'moniepoint'
   }
+  customerNotes?: string
+  couponCode?: string
 }
 
 export type PaystackInitResponse = {
