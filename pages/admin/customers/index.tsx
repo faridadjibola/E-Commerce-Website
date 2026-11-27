@@ -1,122 +1,109 @@
-import { GetServerSideProps, NextPage } from 'next'
-import { getSession, useSession } from 'next-auth/react'
-import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
+import type { NextPage } from 'next'
+import Link from 'next/link'
+import { useSession } from 'next-auth/react'
+import { useCallback, useEffect, useState } from 'react'
+import AdminLayout from '../../../components/admin/AdminLayout'
+import { AdminErrorBanner, AdminLoadingState, AdminPagination } from '../../../components/admin/AdminUi'
+import { adminApi, AdminCustomer, formatNairaFromKobo, PaginationMeta } from '../../../lib/adminApi'
 
-type Customer = {
-  id: string
-  name: string
-  email: string
-  role: string
-}
-
-const AdminCustomers: NextPage = () => {
-  const router = useRouter()
+const AdminCustomersPage: NextPage = () => {
   const { data: session } = useSession()
-  const [customers, setCustomers] = useState<Customer[]>([])
+  const backendToken = (session as any)?.backendToken as string | undefined
+  const [customers, setCustomers] = useState<AdminCustomer[]>([])
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0 })
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const loadCustomers = useCallback(async () => {
+    if (!backendToken) return
+    setLoading(true)
+    setError('')
+    try {
+      const result = await adminApi.getCustomers({ search: search.trim() || undefined, page, limit: 20 }, backendToken)
+      setCustomers(result.data)
+      setPagination(result.pagination)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load customers.')
+    } finally {
+      setLoading(false)
+    }
+  }, [backendToken, page, search])
+
   useEffect(() => {
-    if (!session) return
-
-    const isAdmin = Boolean((session.user as any)?.role === 'admin' || (session.user as any)?.isAdmin)
-    if (!isAdmin) {
-      router.replace('/auth/signin?callbackUrl=/admin/customers')
-      return
-    }
-
-    const loadCustomers = async () => {
-      try {
-        const res = await fetch('/api/admin/customers')
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}))
-          throw new Error(data.error || 'Could not load customers.')
-        }
-        setCustomers(await res.json())
-      } catch (loadError) {
-        setError(loadError instanceof Error ? loadError.message : 'Could not load customers.')
-      }
-    }
-
     loadCustomers()
-  }, [session, router])
+  }, [loadCustomers])
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 border-b border-gray-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-gray-500">Customers</p>
-          <h1 className="mt-1 text-2xl font-semibold text-gray-900">Customer directory</h1>
-        </div>
+    <AdminLayout title="Customers" subtitle="Relationships">
+      <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
+        <label htmlFor="customer-search" className="sr-only">Search customers</label>
+        <input
+          id="customer-search"
+          type="search"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value)
+            setPage(1)
+          }}
+          placeholder="Search name, email or phone..."
+          className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-gray-400 focus:bg-white sm:max-w-sm"
+        />
       </div>
-
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
+      <AdminErrorBanner message={error} />
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200 text-left text-sm text-gray-700">
-            <thead className="bg-gray-50 text-xs uppercase tracking-[0.12em] text-gray-500">
-              <tr>
-                <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 font-medium">Email</th>
-                <th className="px-4 py-3 font-medium">Role</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 bg-white">
-              {customers.length === 0 ? (
-                <tr>
-                  <td colSpan={3} className="px-4 py-8 text-center text-gray-500">
-                    No customers found.
-                  </td>
-                </tr>
-              ) : (
-                customers.map((customer) => (
-                  <tr key={customer.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 font-medium text-gray-900">{customer.name}</td>
-                    <td className="px-4 py-3">{customer.email}</td>
-                    <td className="px-4 py-3">
-                      <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-gray-700">
-                        {customer.role}
-                      </span>
-                    </td>
+        {loading ? (
+          <AdminLoadingState label="Loading customers..." />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 text-left text-sm text-gray-700">
+                <thead className="bg-gray-50 text-xs uppercase tracking-wider text-gray-500">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Customer</th>
+                    <th className="px-4 py-3 font-medium">Phone</th>
+                    <th className="px-4 py-3 font-medium">Orders</th>
+                    <th className="px-4 py-3 font-medium">Total spent</th>
+                    <th className="px-4 py-3 font-medium">Last order</th>
+                    <th className="px-4 py-3 text-right font-medium">Details</th>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {customers.length === 0 ? (
+                    <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-500">No customers found.</td></tr>
+                  ) : customers.map((customer) => (
+                    <tr key={customer.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-gray-900">
+                          {[customer.firstName, customer.lastName].filter(Boolean).join(' ') || customer.name || 'Customer'}
+                        </div>
+                        <div className="text-xs text-gray-500">{customer.email}</div>
+                      </td>
+                      <td className="px-4 py-3">{customer.phone || '—'}</td>
+                      <td className="px-4 py-3">{customer.orderCount ?? 0}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-gray-900">
+                        {formatNairaFromKobo(customer.totalSpentKobo)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-gray-600">
+                        {customer.lastOrderAt ? new Date(customer.lastOrderAt).toLocaleDateString() : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Link href={`/admin/customers/${customer.id}`} className="font-medium text-gray-900 underline underline-offset-2">
+                          View
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <AdminPagination pagination={pagination} onPageChange={setPage} />
+          </>
+        )}
       </div>
-    </div>
+    </AdminLayout>
   )
 }
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getSession(context)
-  const isAdmin = Boolean((session?.user as any)?.role === 'admin' || (session?.user as any)?.isAdmin)
-
-  if (!session) {
-    return {
-      redirect: {
-        destination: `/auth/signin?callbackUrl=${encodeURIComponent('/admin/customers')}`,
-        permanent: false,
-      },
-    }
-  }
-
-  if (!isAdmin) {
-    return {
-      redirect: {
-        destination: '/403',
-        permanent: false,
-      },
-    }
-  }
-
-  return { props: {} }
-}
-
-export default AdminCustomers
+export default AdminCustomersPage

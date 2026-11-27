@@ -1,84 +1,477 @@
-import { Product, User, CartItem, Order, CreateOrderRequest, PaystackInitResponse, PaymentInitResponse } from '../types/api'
+import { getSession } from 'next-auth/react'
+import {
+  Product,
+  ProductVariant,
+  User,
+  CartItem,
+  Order,
+  OrderItem,
+  CreateOrderRequest,
+  PaystackInitResponse,
+  PaymentInitResponse,
+} from '../types/api'
 
-const BASE = process.env.NEXT_PUBLIC_API_BASE || ''
+const BASE = (process.env.NEXT_PUBLIC_API_BASE || 'https://tochiwears-backend.onrender.com').replace(/\/+$/, '')
 
-async function fetchJson<T>(url: string, opts: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE}${url}`, {
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    ...opts,
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    throw new Error(err.error || res.statusText)
+export const isExternalBackend = () => Boolean(BASE)
+
+export class ApiError extends Error {
+  status: number
+  details?: Record<string, any>
+  constructor(message: string, status: number, details?: Record<string, any>) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.details = details
   }
+}
+
+async function resolveAuthToken(explicitToken?: string): Promise<string | undefined> {
+  if (explicitToken) return explicitToken
+  if (!BASE || typeof window === 'undefined') return undefined
+  const session = await getSession().catch(() => null)
+  return (session as any)?.backendToken || undefined
+}
+
+async function fetchJson<T>(
+  path: string,
+  opts: RequestInit & { token?: string; sameOrigin?: boolean } = {}
+): Promise<T> {
+  const { token, sameOrigin, headers: customHeaders, ...rest } = opts
+  const baseUrl = sameOrigin ? '' : BASE
+  const authToken = sameOrigin ? undefined : await resolveAuthToken(token)
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(customHeaders as Record<string, string> | undefined),
+  }
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`
+  }
+
+  const res = await fetch(`${baseUrl}${path}`, {
+    ...rest,
+    headers,
+    // Omit credentials for cross-origin Bearer APIs (Render returns Access-Control-Allow-Origin: *)
+    ...(baseUrl ? {} : { credentials: 'include' as RequestCredentials }),
+  })
+
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}))
+    const message =
+      (typeof errBody?.error === 'string' && errBody.error) ||
+      errBody?.error?.message ||
+      errBody?.message ||
+      res.statusText ||
+      'Request failed'
+    const details = errBody?.details && typeof errBody.details === 'object' ? errBody.details : undefined
+    throw new ApiError(message, res.status, details)
+  }
+
+  if (res.status === 204) return undefined as T
   return res.json()
+}
+
+function unwrapData<T>(payload: any): T {
+  if (payload && typeof payload === 'object' && 'data' in payload) {
+    return payload.data as T
+  }
+  return payload as T
+}
+
+function normalizeBackendProduct(raw: any): Product {
+  const variants: ProductVariant[] = Array.isArray(raw?.variants) ? raw.variants : []
+  const primary = variants.find((v) => v.active !== false) || variants[0]
+
+  const priceKobo = Number(primary?.priceKobo ?? raw?.priceKobo ?? 0)
+  const compareAtKobo = primary?.compareAtPriceKobo != null ? Number(primary.compareAtPriceKobo) : null
+  const hasCompareDiscount = compareAtKobo !== null && compareAtKobo > priceKobo
+
+  const price =
+    typeof raw?.price === 'number'
+      ? raw.price
+      : hasCompareDiscount
+        ? Math.round(compareAtKobo! / 100)
+        : Math.round(priceKobo / 100)
+
+  const discount =
+    typeof raw?.discount === 'number'
+      ? raw.discount
+      : hasCompareDiscount
+        ? Math.round(priceKobo / 100)
+        : undefined
+
+  const totalStock = variants.length
+    ? variants.reduce((sum, v) => sum + Math.max(0, Number(v.availableQty ?? 0)), 0)
+    : Number(raw?.stock ?? 0)
+
+  const colors = Array.from(
+    new Set(variants.map((v) => v.colour).filter((c): c is string => Boolean(c)))
+  )
+  const sizes = Array.from(
+    new Set(variants.map((v) => v.size).filter((s): s is string => Boolean(s)))
+  )
+
+  const images =
+    Array.isArray(raw?.images) && raw.images.length > 0
+      ? raw.images
+      : ['/products/placeholder.svg']
+
+  return {
+    id: String(raw?.id ?? ''),
+    name: String(raw?.name ?? ''),
+    slug: String(raw?.slug ?? ''),
+    price,
+    ...(discount !== undefined ? { discount } : {}),
+    ...(raw?.rating !== undefined ? { rating: Number(raw.rating) } : {}),
+    category: String(raw?.category || 'jewelry'),
+    gender: (raw?.gender as Product['gender']) || 'unisex',
+    images,
+    sku: String(primary?.sku || raw?.sku || raw?.slug || ''),
+    stock: Number.isFinite(totalStock) ? totalStock : 0,
+    description: String(raw?.description || ''),
+    ...(sizes.length ? { sizes } : {}),
+    ...(colors.length ? { colors } : {}),
+    ...(primary?.id ? { variantId: String(primary.id) } : {}),
+    ...(variants.length ? { variants } : {}),
+  }
+}
+
+function normalizeCartItems(payload: any): CartItem[] {
+  const unwrapped = unwrapData<any>(payload)
+  const rawList = Array.isArray(unwrapped)
+    ? unwrapped
+    : Array.isArray(unwrapped?.items)
+      ? unwrapped.items
+      : []
+
+  return rawList.map((item: any) => {
+    const unitKobo = item?.unitPriceKobo ?? item?.priceKobo ?? item?.variant?.priceKobo
+    const unitPrice =
+      typeof item?.price === 'number'
+        ? item.price
+        : unitKobo !== undefined
+          ? Math.round(Number(unitKobo) / 100)
+          : undefined
+
+    return {
+      ...(item?.id ? { id: String(item.id) } : {}),
+      productId: String(item?.productId ?? item?.variant?.productId ?? item?.variantId ?? ''),
+      ...(item?.variantId ? { variantId: String(item.variantId) } : {}),
+      quantity: Number(item?.quantity ?? 1),
+      ...(item?.productName || item?.name || item?.product?.name
+        ? { name: String(item?.productName || item?.name || item?.product?.name) }
+        : {}),
+      ...(unitPrice !== undefined ? { price: unitPrice } : {}),
+      ...(item?.image || item?.product?.images?.[0]
+        ? { image: String(item?.image || item?.product?.images?.[0]) }
+        : {}),
+      ...(item?.size || item?.variant?.size ? { size: item?.size || item?.variant?.size } : {}),
+      ...(item?.colour || item?.variant?.colour
+        ? { colour: item?.colour || item?.variant?.colour }
+        : {}),
+    }
+  })
+}
+
+function normalizeOrder(raw: any): Order {
+  const o = unwrapData<any>(raw)
+  const rawItems = Array.isArray(o?.items) ? o.items : []
+  const items: OrderItem[] = rawItems.map((it: any) => {
+    const unitKobo = it?.unitPriceKobo ?? it?.priceKobo
+    const price =
+      typeof it?.price === 'number'
+        ? it.price
+        : unitKobo !== undefined
+          ? Math.round(Number(unitKobo) / 100)
+          : 0
+    return {
+      productId: String(it?.productId ?? it?.variantId ?? ''),
+      ...(it?.variantId ? { variantId: String(it.variantId) } : {}),
+      name: String(it?.productName || it?.name || 'Product'),
+      price,
+      quantity: Number(it?.quantity ?? 1),
+    }
+  })
+
+  const toNaira = (nairaVal: any, koboVal: any) =>
+    typeof nairaVal === 'number'
+      ? nairaVal
+      : koboVal !== undefined
+        ? Math.round(Number(koboVal) / 100)
+        : 0
+
+  return {
+    id: String(o?.id ?? ''),
+    userId: String(o?.userId ?? ''),
+    items,
+    subtotal: toNaira(o?.subtotal, o?.subtotalKobo),
+    deliveryFee: toNaira(o?.deliveryFee, o?.deliveryFeeKobo),
+    total: toNaira(o?.total, o?.totalKobo),
+    status: String(o?.status ?? 'pending'),
+    createdAt: String(o?.createdAt ?? new Date().toISOString()),
+    address: o?.address || {
+      fullName: o?.customerName,
+      phone: o?.customerPhone,
+      addressLine: o?.deliveryAddress,
+      city: o?.deliveryCity,
+      state: o?.deliveryState,
+      country: 'Nigeria',
+    },
+    payment: o?.payment || (o?.paymentMethod ? { method: o.paymentMethod } : undefined),
+  }
+}
+
+const VALID_DELIVERY_STATES = ['Lagos', 'Abuja', 'Ibadan', 'Kano', 'Others'] as const
+
+function normalizeDeliveryState(state: string): (typeof VALID_DELIVERY_STATES)[number] {
+  const trimmed = state.trim().toLowerCase()
+  const match = VALID_DELIVERY_STATES.find((s) => s.toLowerCase() === trimmed)
+  return match || 'Others'
+}
+
+function splitFullName(name: string): { firstName: string; lastName?: string } {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length <= 1) return { firstName: parts[0] || '' }
+  return { firstName: parts[0], lastName: parts.slice(1).join(' ') }
 }
 
 // Products
 export async function getProducts(): Promise<Product[]> {
-  return fetchJson<Product[]>('/api/products')
+  const res = await fetchJson<any>('/api/products')
+  const list = unwrapData<any[]>(res)
+  return Array.isArray(list) ? list.map(normalizeBackendProduct) : []
 }
 
 export async function getProduct(slug: string): Promise<Product> {
-  return fetchJson<Product>(`/api/products?slug=${encodeURIComponent(slug)}`)
+  if (!BASE) {
+    const res = await fetchJson<any>(`/api/products?slug=${encodeURIComponent(slug)}`)
+    return normalizeBackendProduct(res)
+  }
+  const res = await fetchJson<any>(`/api/products/${encodeURIComponent(slug)}`)
+  return normalizeBackendProduct(unwrapData<any>(res))
 }
 
-// Auth (register uses our API; signin uses NextAuth on the client)
-export async function registerUser(name: string, email: string, password: string): Promise<User> {
-  return fetchJson<User>('/api/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) })
+// Auth (signin uses NextAuth on the client; signup/password recovery hit Render when NEXT_PUBLIC_API_BASE is set)
+export async function registerUser(
+  name: string,
+  email: string,
+  password: string,
+  phone?: string
+): Promise<User> {
+  if (!BASE) {
+    const res = await fetchJson<any>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, ...(phone ? { phone } : {}), password }),
+    })
+    return res?.user ?? res
+  }
+
+  const { firstName, lastName } = splitFullName(name)
+  const res = await fetchJson<any>('/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+      password,
+      ...(firstName ? { firstName } : {}),
+      ...(lastName ? { lastName } : {}),
+      ...(phone ? { phone } : {}),
+    }),
+  })
+  const data = unwrapData<any>(res)
+  return {
+    id: String(data?.userId ?? ''),
+    name,
+    email: String(data?.email ?? email),
+    role: data?.role,
+  }
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const path = BASE ? '/auth/request-password-reset' : '/api/auth/forgot-password'
+  await fetchJson<any>(path, {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  })
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  if (!BASE) {
+    await fetchJson<any>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, password: newPassword }),
+    })
+    return
+  }
+  await fetchJson<any>('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token, newPassword }),
+  })
+}
+
+export async function logoutBackend(token?: string): Promise<void> {
+  if (!BASE) return
+  await fetchJson<any>('/auth/logout', { method: 'POST', token }).catch(() => undefined)
 }
 
 // Cart
-export async function getCart(): Promise<CartItem[]> {
-  return fetchJson<CartItem[]>('/api/cart')
+export async function getCart(token?: string): Promise<CartItem[]> {
+  const path = BASE ? '/cart' : '/api/cart'
+  const res = await fetchJson<any>(path, { token })
+  return normalizeCartItems(res)
 }
 
-export async function addToCart(item: { productId: string; quantity: number }): Promise<CartItem[]> {
-  return fetchJson<CartItem[]>('/api/cart', { method: 'POST', body: JSON.stringify(item) })
+export async function addToCart(
+  item: { productId: string; variantId?: string; quantity: number },
+  token?: string
+): Promise<CartItem[]> {
+  if (!BASE) {
+    const res = await fetchJson<CartItem[]>('/api/cart', {
+      method: 'POST',
+      body: JSON.stringify({ productId: item.productId, quantity: item.quantity }),
+    })
+    return normalizeCartItems(res)
+  }
+
+  const variantId = item.variantId || item.productId
+  await fetchJson<any>('/cart', {
+    method: 'POST',
+    token,
+    body: JSON.stringify({ variantId, quantity: item.quantity }),
+  })
+  return getCart(token)
 }
 
-export async function removeFromCart(productId: string): Promise<CartItem[]> {
-  return fetchJson<CartItem[]>(`/api/cart?productId=${encodeURIComponent(productId)}`, { method: 'DELETE' })
+export async function updateCartItem(
+  itemId: string,
+  quantity: number,
+  token?: string
+): Promise<CartItem[]> {
+  if (!BASE) {
+    await removeFromCart(itemId, token)
+    return addToCart({ productId: itemId, quantity }, token)
+  }
+
+  await fetchJson<any>(`/cart/${encodeURIComponent(itemId)}`, {
+    method: 'PATCH',
+    token,
+    body: JSON.stringify({ quantity }),
+  })
+  return getCart(token)
+}
+
+export async function removeFromCart(itemIdOrProductId: string, token?: string): Promise<CartItem[]> {
+  if (!BASE) {
+    const res = await fetchJson<CartItem[]>(
+      `/api/cart?productId=${encodeURIComponent(itemIdOrProductId)}`,
+      { method: 'DELETE' }
+    )
+    return normalizeCartItems(res)
+  }
+
+  await fetchJson<any>(`/cart/${encodeURIComponent(itemIdOrProductId)}`, {
+    method: 'DELETE',
+    token,
+  })
+  return getCart(token)
+}
+
+export async function clearCart(token?: string): Promise<CartItem[]> {
+  if (!BASE) {
+    const current = await getCart()
+    for (const it of current) {
+      await removeFromCart(it.productId)
+    }
+    return []
+  }
+
+  await fetchJson<any>('/cart', { method: 'DELETE', token })
+  return []
 }
 
 // Orders
-export async function createOrder(payload: CreateOrderRequest): Promise<Order> {
-  return fetchJson<Order>('/api/orders', { method: 'POST', body: JSON.stringify(payload) })
+export async function createOrder(payload: CreateOrderRequest, token?: string): Promise<Order> {
+  if (!BASE) {
+    const res = await fetchJson<any>('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+    return normalizeOrder(res)
+  }
+
+  const res = await fetchJson<any>('/orders', {
+    method: 'POST',
+    token,
+    body: JSON.stringify({
+      deliveryAddress: payload.address.addressLine,
+      deliveryCity: payload.address.city,
+      deliveryState: normalizeDeliveryState(payload.address.state),
+      ...(payload.address.postalCode ? { deliveryPostalCode: payload.address.postalCode } : {}),
+      ...(payload.customerNotes ? { customerNotes: payload.customerNotes } : {}),
+      ...(payload.couponCode ? { couponCode: payload.couponCode } : {}),
+    }),
+  })
+  return normalizeOrder(res)
 }
 
-export async function getOrder(orderId: string): Promise<Order> {
-  return fetchJson<Order>(`/api/orders/${orderId}`)
+export async function getOrder(orderId: string, token?: string): Promise<Order> {
+  const path = BASE ? `/orders/${encodeURIComponent(orderId)}` : `/api/orders/${encodeURIComponent(orderId)}`
+  const res = await fetchJson<any>(path, { token })
+  return normalizeOrder(res)
 }
 
-export async function getOrders(): Promise<Order[]> {
-  return fetchJson<Order[]>('/api/orders')
+export async function getOrders(token?: string): Promise<Order[]> {
+  const path = BASE ? '/orders' : '/api/orders'
+  const res = await fetchJson<any>(path, { token })
+  const list = unwrapData<any[]>(res)
+  return Array.isArray(list) ? list.map(normalizeOrder) : []
 }
 
-// Payments (Paystack initiation)
+// Payments (served by local Next.js API routes until Render backend exposes payment endpoints)
 export async function initiatePaystack(amount: number, email: string): Promise<PaystackInitResponse> {
-  return fetchJson<PaystackInitResponse>('/api/payments/paystack/initiate', { method: 'POST', body: JSON.stringify({ amount, email }) })
+  return fetchJson<PaystackInitResponse>('/api/payments/paystack/initiate', {
+    method: 'POST',
+    sameOrigin: true,
+    body: JSON.stringify({ amount, email }),
+  })
 }
 
 export async function initiateMoniepoint(amount: number, email: string): Promise<PaymentInitResponse> {
-  return fetchJson<PaymentInitResponse>('/api/payments/moniepoint/initiate', { method: 'POST', body: JSON.stringify({ amount, email }) })
+  return fetchJson<PaymentInitResponse>('/api/payments/moniepoint/initiate', {
+    method: 'POST',
+    sameOrigin: true,
+    body: JSON.stringify({ amount, email }),
+  })
 }
 
 export async function initiateBankTransfer(amount: number, email: string): Promise<PaymentInitResponse> {
-  return fetchJson<PaymentInitResponse>('/api/payments/bank/initiate', { method: 'POST', body: JSON.stringify({ amount, email }) })
+  return fetchJson<PaymentInitResponse>('/api/payments/bank/initiate', {
+    method: 'POST',
+    sameOrigin: true,
+    body: JSON.stringify({ amount, email }),
+  })
 }
 
 export async function initiateCard(amount: number, email: string): Promise<PaymentInitResponse> {
-  return fetchJson<PaymentInitResponse>('/api/payments/card/initiate', { method: 'POST', body: JSON.stringify({ amount, email }) })
+  return fetchJson<PaymentInitResponse>('/api/payments/card/initiate', {
+    method: 'POST',
+    sameOrigin: true,
+    body: JSON.stringify({ amount, email }),
+  })
 }
 
 const api = {
   getProducts,
   getProduct,
   registerUser,
+  requestPasswordReset,
+  resetPassword,
+  logoutBackend,
   getCart,
   addToCart,
+  updateCartItem,
   removeFromCart,
+  clearCart,
   createOrder,
   getOrders,
   getOrder,

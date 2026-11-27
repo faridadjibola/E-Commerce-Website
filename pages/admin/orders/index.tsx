@@ -1,57 +1,135 @@
-import { NextPage } from 'next'
-import { useEffect, useState } from 'react'
+import type { NextPage } from 'next'
+import Link from 'next/link'
+import { useSession } from 'next-auth/react'
+import { useCallback, useEffect, useState } from 'react'
+import AdminLayout from '../../../components/admin/AdminLayout'
+import {
+  AdminErrorBanner,
+  AdminLoadingState,
+  AdminPagination,
+  AdminStatusBadge,
+} from '../../../components/admin/AdminUi'
+import {
+  adminApi,
+  AdminOrder,
+  formatNairaFromKobo,
+  OrderStatus,
+  PaginationMeta,
+} from '../../../lib/adminApi'
 
-const AdminOrders: NextPage = () => {
-  const [orders, setOrders] = useState<any[]>([])
+const STATUS_TABS: { value: '' | OrderStatus; label: string }[] = [
+  { value: '', label: 'All orders' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'processing', label: 'Processing' },
+  { value: 'shipped', label: 'Shipped' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'cancelled', label: 'Cancelled' },
+  { value: 'refunded', label: 'Refunded' },
+]
+
+const AdminOrdersPage: NextPage = () => {
+  const { data: session } = useSession()
+  const backendToken = (session as any)?.backendToken as string | undefined
+  const [orders, setOrders] = useState<AdminOrder[]>([])
+  const [status, setStatus] = useState<'' | OrderStatus>('')
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const loadOrders = useCallback(async () => {
+    if (!backendToken) return
+    setLoading(true)
+    setError('')
+    try {
+      const result = await adminApi.getOrders({ status: status || undefined, page, limit: 20 }, backendToken)
+      setOrders(result.data)
+      setPagination(result.pagination)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load orders.')
+    } finally {
+      setLoading(false)
+    }
+  }, [backendToken, page, status])
 
   useEffect(() => {
-    (async () => {
-      // simple admin check
-      const s = await fetch('/api/auth/session')
-      const sess = await s.json().catch(()=>null)
-      if (!sess?.user?.email || sess.user.email !== 'admin@tochiwears.ng') {
-        window.location.href = '/auth/signin'
-        return
-      }
-      const res = await fetch('/api/admin/orders')
-      const data = await res.json()
-      setOrders(data)
-    })()
-  }, [])
-
-  async function updateStatus(id: string, status: string) {
-    await fetch(`/api/admin/orders/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
-    setOrders(orders.map(o => o.id === id ? { ...o, status } : o))
-  }
+    loadOrders()
+  }, [loadOrders])
 
   return (
-    <div>
-      <h1 className="text-2xl font-semibold mb-4">Manage Orders</h1>
-      <div className="space-y-3">
-        {orders.map(o => (
-          <div key={o.id} className="border rounded p-3">
-            <div className="flex justify-between items-center">
-              <div>
-                <div className="font-medium">Order {o.id}</div>
-                <div className="text-sm text-gray-600">Total: ₦{o.total?.toLocaleString()}</div>
-                <div className="text-sm text-gray-600">Status: {o.status}</div>
-              </div>
-              <div className="flex items-center gap-2">
-                <select defaultValue={o.status} onChange={(e)=>updateStatus(o.id, e.target.value)} className="border px-2 py-1">
-                  <option value="pending">Pending</option>
-                  <option value="confirmed">Confirmed</option>
-                  <option value="processing">Processing</option>
-                  <option value="shipped">Shipped</option>
-                  <option value="delivered">Delivered</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
-              </div>
-            </div>
-          </div>
+    <AdminLayout title="Orders" subtitle="Fulfilment">
+      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
+        {STATUS_TABS.map((tab) => (
+          <button
+            key={tab.value || 'all'}
+            type="button"
+            onClick={() => {
+              setStatus(tab.value)
+              setPage(1)
+            }}
+            className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              status === tab.value ? 'bg-black text-white' : 'text-gray-700 hover:bg-gray-100'
+            }`}
+          >
+            {tab.label}
+          </button>
         ))}
       </div>
-    </div>
+
+      <AdminErrorBanner message={error} />
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        {loading ? (
+          <AdminLoadingState label="Loading orders..." />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 text-left text-sm text-gray-700">
+                <thead className="bg-gray-50 text-xs uppercase tracking-wider text-gray-500">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Order</th>
+                    <th className="px-4 py-3 font-medium">Customer</th>
+                    <th className="px-4 py-3 font-medium">Date</th>
+                    <th className="px-4 py-3 font-medium">Total</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 text-right font-medium">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {orders.length === 0 ? (
+                    <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-500">No orders found.</td></tr>
+                  ) : orders.map((order) => (
+                    <tr key={order.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 font-semibold text-gray-900">{order.orderNumber || order.id}</td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-gray-900">
+                          {[order.customerFirstName, order.customerLastName].filter(Boolean).join(' ') || 'Customer'}
+                        </div>
+                        <div className="text-xs text-gray-500">{order.customerEmail || 'No email'}</div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-gray-600">
+                        {new Date(order.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-gray-900">
+                        {formatNairaFromKobo(order.totalKobo)}
+                      </td>
+                      <td className="px-4 py-3"><AdminStatusBadge status={order.status} /></td>
+                      <td className="px-4 py-3 text-right">
+                        <Link href={`/admin/orders/${order.id}`} className="font-medium text-gray-900 underline underline-offset-2">
+                          View
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <AdminPagination pagination={pagination} onPageChange={setPage} />
+          </>
+        )}
+      </div>
+    </AdminLayout>
   )
 }
 
-export default AdminOrders
+export default AdminOrdersPage

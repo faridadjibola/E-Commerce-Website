@@ -1,7 +1,9 @@
 import NextAuth from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
-import { isAdminEmail } from '../../../lib/admin'
+import { isAdminRole, normalizeRole } from '../../../lib/admin'
 import { verifyUser } from '../../../lib/users'
+
+const BACKEND_BASE = (process.env.NEXT_PUBLIC_API_BASE || 'https://tochiwears-backend.onrender.com').replace(/\/+$/, '')
 
 export default NextAuth({
   providers: [
@@ -9,44 +11,96 @@ export default NextAuth({
       name: 'Credentials',
       credentials: {
         email: { label: 'Email', type: 'text' },
-        password: { label: 'Password', type: 'password' }
+        password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        if (!credentials) return null
+        if (!credentials?.email || !credentials?.password) return null
+
+        if (BACKEND_BASE) {
+          const email = credentials.email.trim().toLowerCase()
+          const res = await fetch(`${BACKEND_BASE}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password: credentials.password }),
+          }).catch(() => null)
+
+          if (!res || !res.ok) return null
+          const json = await res.json().catch(() => null)
+          const payload = json?.data ?? json
+          const token = payload?.token
+          const data = payload?.user ?? payload
+          if (!token || !data?.userId) return null
+
+          let displayName = String(data.email || email)
+          try {
+            const meRes = await fetch(`${BACKEND_BASE}/auth/me`, {
+              headers: { Authorization: `Bearer ${token}` },
+            })
+            if (meRes.ok) {
+              const meJson = await meRes.json().catch(() => null)
+              const me = meJson?.data ?? meJson
+              const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ').trim()
+              if (fullName) displayName = fullName
+            }
+          } catch {
+            // Fall back to email if /auth/me fails
+          }
+
+          const rawRole = String(data.role || 'customer').toLowerCase()
+          const role = isAdminRole(rawRole) ? (rawRole === 'super_admin' ? 'super_admin' : 'admin') : 'customer'
+          return {
+            id: String(data.userId),
+            email: String(data.email || email),
+            name: displayName,
+            role,
+            backendToken: String(token),
+          } as any
+        }
+
         const user = await verifyUser(credentials.email, credentials.password)
         if (user) return user
         return null
-      }
-    })
+      },
+    }),
   ],
   session: { strategy: 'jwt' },
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        const role = (user as any).role === 'admin' || isAdminEmail((user as any).email) ? 'admin' : 'user'
+        const rawRole = normalizeRole((user as any).role)
+        const role = isAdminRole(rawRole) ? (rawRole === 'super_admin' ? 'super_admin' : 'admin') : 'user'
         token.user = { ...(user as any), role }
         token.role = role
-        token.isAdmin = role === 'admin'
+        token.isAdmin = isAdminRole(role)
+        if ((user as any).backendToken) {
+          token.backendToken = (user as any).backendToken
+        }
       } else {
-        const email = String((token as any).email || (token as any).user?.email || '').toLowerCase()
-        const role = isAdminEmail(email) ? 'admin' : 'user'
+        const existingRole = normalizeRole((token as any).role || (token as any).user?.role)
+        const role = isAdminRole(existingRole)
+          ? (existingRole === 'super_admin' ? 'super_admin' : 'admin')
+          : 'user'
         token.role = role
-        token.isAdmin = role === 'admin'
+        token.isAdmin = isAdminRole(role)
       }
       return token
     },
     async session({ session, token }) {
       const role = String((token as any).role || (token as any).user?.role || 'user')
+      const { backendToken: _hidden, ...safeUser } = ((token.user as any) || {})
       session.user = {
         ...(session.user as any),
-        ...(token.user as any),
+        ...safeUser,
         role,
         isAdmin: !!token.isAdmin,
       }
+      if ((token as any).backendToken) {
+        ;(session as any).backendToken = (token as any).backendToken
+      }
       return session
-    }
+    },
   },
   pages: {
-    signIn: '/auth/signin'
-  }
+    signIn: '/auth/signin',
+  },
 })
