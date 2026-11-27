@@ -1,300 +1,322 @@
 import { NextPage } from 'next'
+import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useSession } from 'next-auth/react'
-import { useEffect, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useState } from 'react'
+import AdminLayout from '../../../components/admin/AdminLayout'
+import { AdminErrorBanner, AdminLoadingState } from '../../../components/admin/AdminUi'
+import ProductImagesManager from '../../../components/admin/ProductImagesManager'
+import ProductVariantsManager from '../../../components/admin/ProductVariantsManager'
+import {
+  AdminCategory,
+  adminApi,
+  AdminProductDetail,
+  extractFieldErrors,
+} from '../../../lib/adminApi'
 
-const EditProduct: NextPage = () => {
+const EditProductPage: NextPage = () => {
   const router = useRouter()
   const { id } = router.query
   const { data: session } = useSession()
+  const backendToken = (session as any)?.backendToken as string | undefined
+
+  const [product, setProduct] = useState<AdminProductDetail | null>(null)
+  const [categories, setCategories] = useState<AdminCategory[]>([])
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([])
+  const [initialCategoryIds, setInitialCategoryIds] = useState<string[]>([])
+
+  const [name, setName] = useState('')
+  const [slug, setSlug] = useState('')
+  const [description, setDescription] = useState('')
+  const [status, setStatus] = useState<'draft' | 'published' | 'archived'>('draft')
+  const [featured, setFeatured] = useState(false)
+  const [metaTitle, setMetaTitle] = useState('')
+  const [metaDescription, setMetaDescription] = useState('')
+
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [product, setProduct] = useState<any>(null)
-  const [form, setForm] = useState({
-    name: '',
-    slug: '',
-    price: '',
-    category: 'jewelry',
-    gender: 'unisex',
-    description: '',
-    stock: '0',
-    rating: '4.5',
-    newArrival: false,
-    images: [] as string[],
-  })
+  const [notice, setNotice] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  const loadData = useCallback(async () => {
+    if (!backendToken || !id || typeof id !== 'string') return
+    setLoading(true)
+    setError('')
+    try {
+      const [prod, cats] = await Promise.all([
+        adminApi.getProduct(id, backendToken),
+        adminApi.getCategories(backendToken),
+      ])
+      setProduct(prod)
+      setCategories(cats)
+      setName(prod.name || '')
+      setSlug(prod.slug || '')
+      setDescription(prod.description || '')
+      setStatus(prod.status || 'draft')
+      setFeatured(Boolean(prod.featured))
+      setMetaTitle(prod.metaTitle || '')
+      setMetaDescription(prod.metaDescription || '')
+      const catIds = (prod.categories || []).map((c) => c.id)
+      setSelectedCategoryIds(catIds)
+      setInitialCategoryIds(catIds)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load product.')
+    } finally {
+      setLoading(false)
+    }
+  }, [backendToken, id])
 
   useEffect(() => {
-    if (!session) return
-    const isAdmin = Boolean((session.user as any)?.role === 'admin' || (session.user as any)?.isAdmin)
-    if (!isAdmin) {
-      router.replace('/auth/signin?callbackUrl=/admin/products')
-      return
-    }
+    loadData()
+  }, [loadData])
 
-    if (!id || typeof id !== 'string') return
-
-    const loadProduct = async () => {
-      try {
-        const response = await fetch(`/api/admin/products/${id}`)
-        if (!response.ok) throw new Error('Unable to load product.')
-        const data = await response.json()
-        setProduct(data)
-        setForm({
-          name: data.name || '',
-          slug: data.slug || '',
-          price: String(data.price ?? ''),
-          category: data.category || 'jewelry',
-          gender: data.gender || 'unisex',
-          description: data.description || '',
-          stock: String(data.stock ?? 0),
-          rating: String(data.rating ?? 4.5),
-          newArrival: Boolean(data.newArrival),
-          images: Array.isArray(data.images) ? data.images : [],
-        })
-      } catch (loadError) {
-        setError(loadError instanceof Error ? loadError.message : 'Unable to load product.')
-      }
-    }
-
-    loadProduct()
-  }, [id, session, router])
-
-  async function uploadFiles(files: FileList | null) {
-    if (!files || files.length === 0) return []
-
-    const uploaded: string[] = []
-    for (const file of Array.from(files)) {
-      const reader = new FileReader()
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        reader.onload = () => resolve(String(reader.result || ''))
-        reader.onerror = () => reject(new Error('File read failed.'))
-        reader.readAsDataURL(file)
-      })
-
-      const response = await fetch('/api/admin/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: `${Date.now()}-${file.name}`, data: dataUrl }),
-      })
-
-      const json = await response.json()
-      if (!response.ok) {
-        throw new Error(json.error || 'Image upload failed.')
-      }
-      uploaded.push(json.url)
-    }
-
-    return uploaded
+  function toggleCategory(catId: string) {
+    setSelectedCategoryIds((prev) =>
+      prev.includes(catId) ? prev.filter((item) => item !== catId) : [...prev, catId]
+    )
   }
 
-  async function handleSave(event: React.FormEvent) {
+  async function handleSaveDetails(event: FormEvent) {
     event.preventDefault()
-    if (!id || typeof id !== 'string') return
-
+    if (!backendToken || !product) return
+    setSaving(true)
     setError('')
-    setSubmitting(true)
+    setNotice('')
+    setFieldErrors({})
+
+    // Send only changed fields; null clears optional nullable fields
+    const patch: Record<string, any> = {}
+    if (name.trim() !== product.name) patch.name = name.trim()
+    if (slug.trim() !== product.slug) patch.slug = slug.trim()
+
+    const nextDesc = description.trim() || null
+    if (nextDesc !== (product.description || null)) patch.description = nextDesc
+
+    if (status !== product.status) patch.status = status
+    if (featured !== Boolean(product.featured)) patch.featured = featured
+
+    const nextMetaTitle = metaTitle.trim() || null
+    if (nextMetaTitle !== (product.metaTitle || null)) patch.metaTitle = nextMetaTitle
+
+    const nextMetaDesc = metaDescription.trim() || null
+    if (nextMetaDesc !== (product.metaDescription || null)) patch.metaDescription = nextMetaDesc
+
+    const categoriesChanged =
+      selectedCategoryIds.length !== initialCategoryIds.length ||
+      selectedCategoryIds.some((cid) => !initialCategoryIds.includes(cid))
 
     try {
-      const imageInput = document.getElementById('edit-product-images') as HTMLInputElement | null
-      const uploadedImages = await uploadFiles(imageInput?.files || null)
-      const payload = {
-        name: form.name,
-        slug: form.slug || form.name,
-        price: Number(form.price),
-        category: form.category,
-        gender: form.gender,
-        description: form.description,
-        stock: Number(form.stock),
-        rating: Number(form.rating),
-        newArrival: form.newArrival,
-        images: uploadedImages.length ? uploadedImages : form.images,
+      if (Object.keys(patch).length > 0) {
+        await adminApi.updateProduct(product.id, patch, backendToken)
       }
-
-      const response = await fetch(`/api/admin/products/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        throw new Error(data.error || 'Unable to save product.')
+      if (categoriesChanged) {
+        await adminApi.setProductCategories(product.id, selectedCategoryIds, backendToken)
       }
-
-      router.push('/admin/products')
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Unable to save product.')
+      setNotice('Product details saved.')
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save product.')
+      setFieldErrors(extractFieldErrors(err))
     } finally {
-      setSubmitting(false)
+      setSaving(false)
     }
   }
 
   async function handleDelete() {
-    if (!id || typeof id !== 'string') return
-
-    const confirmed = window.confirm('Delete this product?')
-    if (!confirmed) return
-
-    const response = await fetch(`/api/admin/products/${id}`, { method: 'DELETE' })
-    if (response.ok) {
+    if (!backendToken || !product) return
+    if (!window.confirm(`Soft-delete "${product.name}"?`)) return
+    setError('')
+    try {
+      await adminApi.deleteProduct(product.id, backendToken)
       router.push('/admin/products')
-      return
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete product.')
     }
-
-    const data = await response.json().catch(() => ({}))
-    setError(data.error || 'Unable to delete product.')
-  }
-
-  if (!product) {
-    return <div className="rounded-2xl border border-gray-200 bg-white p-8 text-sm text-gray-600">Loading product...</div>
   }
 
   return (
-    <div className="space-y-6">
-      <div className="border-b border-gray-200 pb-4">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-gray-500">Catalog</p>
-        <h1 className="mt-1 text-2xl font-semibold text-gray-900">Edit product</h1>
-      </div>
-
-      <form onSubmit={handleSave} className="space-y-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
-
-        <div className="grid gap-5 md:grid-cols-2">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Product name</label>
-            <input
-              value={form.name}
-              onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition focus:border-gray-400 focus:bg-white"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Slug</label>
-            <input
-              value={form.slug}
-              onChange={(event) => setForm((current) => ({ ...current, slug: event.target.value }))}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition focus:border-gray-400 focus:bg-white"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Price (₦)</label>
-            <input
-              type="number"
-              min="1"
-              value={form.price}
-              onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition focus:border-gray-400 focus:bg-white"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Stock</label>
-            <input
-              type="number"
-              min="0"
-              value={form.stock}
-              onChange={(event) => setForm((current) => ({ ...current, stock: event.target.value }))}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition focus:border-gray-400 focus:bg-white"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Category</label>
-            <select
-              value={form.category}
-              onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition focus:border-gray-400 focus:bg-white"
-            >
-              <option value="jewelry">Jewelry</option>
-              <option value="watches">Watches</option>
-              <option value="belts">Belts</option>
-              <option value="glasses">Glasses</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Gender</label>
-            <select
-              value={form.gender}
-              onChange={(event) => setForm((current) => ({ ...current, gender: event.target.value }))}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition focus:border-gray-400 focus:bg-white"
-            >
-              <option value="men">Men</option>
-              <option value="women">Women</option>
-              <option value="unisex">Unisex</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Rating</label>
-            <input
-              type="number"
-              min="0"
-              max="5"
-              step="0.1"
-              value={form.rating}
-              onChange={(event) => setForm((current) => ({ ...current, rating: event.target.value }))}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition focus:border-gray-400 focus:bg-white"
-            />
-          </div>
-
-          <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-3">
-            <div>
-              <div className="text-sm font-medium text-gray-700">New arrival</div>
-              <div className="text-xs text-gray-500">Show in new arrivals</div>
+    <AdminLayout
+      title={product ? product.name : 'Edit product'}
+      subtitle="Product Editor"
+      actions={
+        <Link
+          href="/admin/products"
+          className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          Back to products
+        </Link>
+      }
+    >
+      {loading ? (
+        <AdminLoadingState label="Loading product editor..." />
+      ) : !product ? (
+        <AdminErrorBanner message={error || 'Product not found.'} />
+      ) : (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleSaveDetails}
+            className="space-y-5 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-gray-900">Product details</h2>
+              {product.publishedAt && (
+                <span className="text-xs text-gray-500">
+                  Published {new Date(product.publishedAt).toLocaleString()}
+                </span>
+              )}
             </div>
-            <input
-              type="checkbox"
-              checked={form.newArrival}
-              onChange={(event) => setForm((current) => ({ ...current, newArrival: event.target.checked }))}
-              className="h-4 w-4"
-            />
-          </div>
-        </div>
 
-        <div>
-          <label className="mb-2 block text-sm font-medium text-gray-700">Description</label>
-          <textarea
-            value={form.description}
-            onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
-            rows={5}
-            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none transition focus:border-gray-400 focus:bg-white"
+            <AdminErrorBanner message={error} />
+            {notice && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                {notice}
+              </div>
+            )}
+
+            <div className="grid gap-5 md:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">Name</label>
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-gray-400 focus:bg-white"
+                />
+                {fieldErrors.name && <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p>}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">Slug</label>
+                <input
+                  required
+                  value={slug}
+                  onChange={(e) => setSlug(e.target.value)}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 font-mono text-sm outline-none focus:border-gray-400 focus:bg-white"
+                />
+                {fieldErrors.slug && <p className="mt-1 text-xs text-red-600">{fieldErrors.slug}</p>}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">Status</label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as any)}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-gray-400 focus:bg-white"
+                >
+                  <option value="draft">Draft</option>
+                  <option value="published">Published</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+                <div>
+                  <div className="text-sm font-medium text-gray-700">Featured</div>
+                  <div className="text-xs text-gray-500">Show in featured storefront sections</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                  className="h-4 w-4"
+                />
+              </label>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-gray-700">Description</label>
+              <textarea
+                rows={4}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-gray-400 focus:bg-white"
+              />
+            </div>
+
+            {categories.length > 0 && (
+              <div>
+                <div className="mb-2 text-sm font-medium text-gray-700">Categories</div>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((cat) => {
+                    const checked = selectedCategoryIds.includes(cat.id)
+                    return (
+                      <label
+                        key={cat.id}
+                        className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                          checked
+                            ? 'border-black bg-black text-white'
+                            : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleCategory(cat.id)}
+                          className="sr-only"
+                        />
+                        {cat.name}
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="grid gap-5 border-t border-gray-100 pt-4 md:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">SEO title</label>
+                <input
+                  value={metaTitle}
+                  onChange={(e) => setMetaTitle(e.target.value)}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-gray-400 focus:bg-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">SEO description</label>
+                <input
+                  value={metaDescription}
+                  onChange={(e) => setMetaDescription(e.target.value)}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-gray-400 focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:justify-between">
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-500"
+              >
+                Delete product
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-xl bg-black px-5 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800 disabled:opacity-60"
+              >
+                {saving ? 'Saving...' : 'Save details'}
+              </button>
+            </div>
+          </form>
+
+          <ProductVariantsManager
+            productId={product.id}
+            variants={product.variants || []}
+            token={backendToken}
+            onRefresh={loadData}
+          />
+
+          <ProductImagesManager
+            productId={product.id}
+            images={product.images || []}
+            token={backendToken}
+            onRefresh={loadData}
           />
         </div>
-
-        <div>
-          <label className="mb-2 block text-sm font-medium text-gray-700">Replace images</label>
-          <input
-            id="edit-product-images"
-            type="file"
-            multiple
-            accept="image/*"
-            className="block w-full rounded-xl border border-dashed border-gray-300 bg-gray-50 px-3 py-3 text-sm text-gray-600 file:mr-3 file:rounded-md file:border-0 file:bg-black file:px-3 file:py-2 file:text-sm file:font-medium file:text-white"
-          />
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
-          <button type="button" onClick={handleDelete} className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-500">
-            Delete product
-          </button>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <button type="button" onClick={() => router.back()} className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
-              Cancel
-            </button>
-            <button type="submit" disabled={submitting} className="rounded-xl bg-black px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60">
-              {submitting ? 'Saving...' : 'Save changes'}
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
+      )}
+    </AdminLayout>
   )
 }
 
-export default EditProduct
+export default EditProductPage

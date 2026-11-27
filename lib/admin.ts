@@ -1,7 +1,16 @@
-export type UserRole = 'user' | 'admin'
+export type UserRole = 'user' | 'customer' | 'admin' | 'super_admin'
 
 export function normalizeRole(role?: string | null): UserRole {
-  return role === 'admin' ? 'admin' : 'user'
+  const normalized = (role || '').trim().toLowerCase()
+  if (normalized === 'super_admin') return 'super_admin'
+  if (normalized === 'admin') return 'admin'
+  if (normalized === 'customer') return 'customer'
+  return 'user'
+}
+
+export function isAdminRole(role?: string | null): boolean {
+  const normalized = normalizeRole(role)
+  return normalized === 'admin' || normalized === 'super_admin'
 }
 
 export function isAdminEmail(email?: string | null) {
@@ -12,5 +21,5 @@ export function isAdminEmail(email?: string | null) {
 
 export function isAdminUser(user?: { email?: string | null; role?: string | null }) {
   if (!user) return false
-  return normalizeRole(user.role) === 'admin' || isAdminEmail(user.email)
+  return isAdminRole(user.role) || isAdminEmail(user.email)
 }
