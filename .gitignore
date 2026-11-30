@@ -14,6 +14,7 @@ node_modules/
 /build
 /dist
 /public/uploads/
+*.tsbuildinfo
 
 # Misc
 .DS_Store
