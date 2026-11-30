@@ -5,9 +5,9 @@ export default function Login() {
   const router = useRouter()
 
   useEffect(() => {
-    // Redirect to unified signin page
-    router.replace('/auth/signin')
-  }, [router])
+    if (!router.isReady) return
+    router.replace({ pathname: '/auth/signin', query: router.query })
+  }, [router, router.isReady])
 
   return <div className="flex items-center justify-center min-h-screen">Redirecting...</div>
 }

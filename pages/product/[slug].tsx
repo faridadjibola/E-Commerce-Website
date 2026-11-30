@@ -1,6 +1,8 @@
 import { NextPage, GetServerSideProps } from 'next'
 import Image from 'next/image'
-import { getAllProducts, getProductBySlug, Product } from '../../lib/products'
+import { getAllProducts, getProductBySlug } from '../../lib/products'
+import api, { ApiError, isExternalBackend } from '../../lib/api'
+import { Product } from '../../types/api'
 import ProductCard from '../../components/ProductCard'
 import { useState } from 'react'
 import { useRouter } from 'next/router'
@@ -21,6 +23,16 @@ const ProductPage: NextPage<Props> = ({product}) => {
 
   const related = getAllProducts().filter((item) => item.id !== product.id).slice(0, 4)
 
+  const resolveVariantId = () => {
+    if (product.variants && product.variants.length > 0) {
+      const matched = selectedColor
+        ? product.variants.find((v) => v.colour === selectedColor)
+        : product.variants.find((v) => v.active !== false) || product.variants[0]
+      if (matched?.id) return matched.id
+    }
+    return product.variantId || product.id
+  }
+
   const handleAddToCart = async () => {
     setError('')
     setSuccess('')
@@ -32,7 +44,7 @@ const ProductPage: NextPage<Props> = ({product}) => {
 
     try {
       setLoading(true)
-      await cart.addToCart(product.id, qty)
+      await cart.addToCart(product.id, qty, resolveVariantId())
       setSuccess('Added to cart!')
       setQty(1)
       setSelectedColor('')
@@ -55,7 +67,7 @@ const ProductPage: NextPage<Props> = ({product}) => {
 
     try {
       setLoading(true)
-      await cart.addToCart(product.id, qty)
+      await cart.addToCart(product.id, qty, resolveVariantId())
       router.push('/checkout')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to process purchase')
@@ -165,6 +177,16 @@ const ProductPage: NextPage<Props> = ({product}) => {
 
 export const getServerSideProps: GetServerSideProps = async (context) => {
   const slug = context.params?.slug as string
+  if (isExternalBackend()) {
+    try {
+      const remoteProduct = await api.getProduct(slug)
+      if (remoteProduct?.id) return { props: { product: remoteProduct } }
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) {
+        console.error('Failed to load product from the backend; using local catalog.', error)
+      }
+    }
+  }
   const product = getProductBySlug(slug) || null
   return { props: { product } }
 }

@@ -3,8 +3,10 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { FormEvent, useState } from 'react'
 import { useRouter } from 'next/router'
+import { getSession } from 'next-auth/react'
 import { useAuth } from '../../components/AuthProvider'
 import AuthToast from '../../components/AuthToast'
+import { isAdminRole } from '../../lib/admin'
 
 const inputClass = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3.5 py-3 text-sm text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10'
 
@@ -50,7 +52,16 @@ const SignIn: NextPage = () => {
           : 'Invalid email or password.')
         return
       }
-      await router.replace(safeInternalPath(router.query.callbackUrl))
+      const callbackUrl = router.query.callbackUrl
+      let destination: string
+      if (typeof callbackUrl === 'string') {
+        destination = safeInternalPath(callbackUrl)
+      } else {
+        const signedInUser = (await getSession())?.user
+        const role = signedInUser && 'role' in signedInUser ? signedInUser.role : undefined
+        destination = isAdminRole(typeof role === 'string' ? role : undefined) ? '/admin' : '/account'
+      }
+      await router.replace(destination)
     } catch {
       setError('We could not sign you in right now. Please try again.')
     } finally {
@@ -88,6 +99,7 @@ const SignIn: NextPage = () => {
           </div>
 
           {(router.query.sessionExpired === '1' || router.query.error === 'SessionExpired') && <p role="status" aria-live="polite" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Session expired, please sign in again.</p>}
+          {router.query.verified === 'success' && <p role="status" aria-live="polite" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Email verified, please log in.</p>}
           {router.query.reset === 'success' && <p role="status" aria-live="polite" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Password updated. Sign in with your new password.</p>}
 
           <form className="space-y-4" onSubmit={onSubmit} noValidate>

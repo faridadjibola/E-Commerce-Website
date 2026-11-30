@@ -273,6 +273,8 @@ export default function ProductVariantsManager({ productId, variants, token, onR
               <label className="mb-1 block text-xs font-medium text-gray-700">SKU *</label>
               <input
                 required
+                pattern="[A-Z0-9-]+"
+                title="Use uppercase letters, numbers, and hyphens only."
                 value={addForm.sku}
                 onChange={(e) => setAddForm((f) => ({ ...f, sku: e.target.value.toUpperCase() }))}
                 placeholder="BELT-BLK-M"
@@ -495,10 +497,13 @@ export default function ProductVariantsManager({ productId, variants, token, onR
               <label className="mb-1 block text-xs font-medium text-gray-700">SKU</label>
               <input
                 required
+                pattern="[A-Z0-9-]+"
+                title="Use uppercase letters, numbers, and hyphens only."
                 value={editForm.sku}
                 onChange={(e) => setEditForm((f) => ({ ...f, sku: e.target.value.toUpperCase() }))}
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm uppercase"
               />
+              {fieldErrors.sku && <p className="mt-1 text-xs text-red-600">{fieldErrors.sku}</p>}
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-700">Size</label>
@@ -610,6 +615,7 @@ export default function ProductVariantsManager({ productId, variants, token, onR
                 onChange={(e) => setInvQuantity(e.target.value)}
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
               />
+              {fieldErrors.quantity && <p className="mt-1 text-xs text-red-600">{fieldErrors.quantity}</p>}
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-700">Low-Stock Threshold</label>
@@ -620,6 +626,9 @@ export default function ProductVariantsManager({ productId, variants, token, onR
                 onChange={(e) => setInvThreshold(e.target.value)}
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
               />
+              {fieldErrors.lowStockThreshold && (
+                <p className="mt-1 text-xs text-red-600">{fieldErrors.lowStockThreshold}</p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-700">Reason</label>

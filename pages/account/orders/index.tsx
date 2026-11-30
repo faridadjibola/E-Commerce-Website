@@ -16,17 +16,21 @@ const OrdersPage: NextPage = () => {
       return
     }
 
+    if (status === 'authenticated' && !session.backendToken) {
+      router.replace(`/auth/signin?callbackUrl=${encodeURIComponent(router.asPath)}`)
+      return
+    }
     if (status !== 'authenticated') return
 
     ;(async () => {
       try {
-        const list = await getOrders()
+        const list = await getOrders(session.backendToken)
         setOrders(list)
       } catch (e) {
         setOrders([])
       }
     })()
-  }, [status, router])
+  }, [status, router, session?.backendToken])
 
   if (status === 'loading') {
     return <div className="text-sm text-gray-600">Loading orders...</div>

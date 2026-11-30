@@ -25,14 +25,25 @@ const CreateProductPage: NextPage = () => {
   const [metaDescription, setMetaDescription] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [categoriesError, setCategoriesError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   useEffect(() => {
     if (!backendToken) return
+    let cancelled = false
     adminApi
       .getCategories(backendToken)
-      .then(setCategories)
-      .catch(() => undefined)
+      .then((result) => {
+        if (!cancelled) setCategories(result)
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setCategoriesError(err instanceof Error ? err.message : 'Unable to load categories.')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
   }, [backendToken])
 
   function toggleCategory(id: string) {
@@ -91,6 +102,7 @@ const CreateProductPage: NextPage = () => {
         className="space-y-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6"
       >
         <AdminErrorBanner message={error} />
+        <AdminErrorBanner message={categoriesError} />
 
         <div className="grid gap-5 md:grid-cols-2">
           <div>

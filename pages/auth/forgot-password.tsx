@@ -2,6 +2,7 @@ import type { NextPage } from 'next'
 import Link from 'next/link'
 import { FormEvent, useState } from 'react'
 import AuthToast from '../../components/AuthToast'
+import api, { ApiError } from '../../lib/api'
 
 const inputClass = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3.5 py-3 text-sm text-gray-900 shadow-sm outline-none transition focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10'
 
@@ -22,22 +23,16 @@ const ForgotPassword: NextPage = () => {
     if (emailError) return
     setLoading(true)
     try {
-      const response = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim().toLowerCase() }),
-      })
-      const responseBody = await response.text().catch(() => '')
-      const notConfigured = response.status === 404 || (response.status === 400 && responseBody.includes('not supported by NextAuth.js'))
-      if (notConfigured) {
+      await api.requestPasswordReset(email.trim().toLowerCase())
+      setStatus('If that email exists, we sent a password reset link. Check your inbox shortly.')
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || (err.status === 400 && err.message.includes('not supported by NextAuth.js')))) {
         setError('Password recovery is not connected yet. Please contact Tochiwears support.')
-      } else if (response.ok) {
-        setStatus('If that email exists, we sent a password reset link. Check your inbox shortly.')
-      } else {
+      } else if (err instanceof ApiError) {
         setError('We could not process the recovery request right now. Please try again later.')
+      } else {
+        setError('We could not reach the password recovery service. Please try again later.')
       }
-    } catch {
-      setError('We could not reach the password recovery service. Please try again later.')
     } finally {
       setLoading(false)
     }

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { FormEvent, useState } from 'react'
 import { useRouter } from 'next/router'
 import AuthToast from '../../components/AuthToast'
+import api, { ApiError } from '../../lib/api'
 
 const inputClass = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3.5 py-3 text-sm text-gray-900 shadow-sm outline-none transition focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10'
 
@@ -37,29 +38,19 @@ const ResetPassword: NextPage = () => {
     if (passwordError || confirmationError) return
     setLoading(true)
     try {
-      const response = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password }),
-      })
-      const responseBody = await response.text().catch(() => '')
-      const notConfigured = response.status === 404 || (response.status === 400 && responseBody.includes('not supported by NextAuth.js'))
-      if (notConfigured) {
-        setError('Password recovery is not connected yet. Please contact Tochiwears support.')
-        return
-      }
-      if (response.status === 400 || response.status === 410) {
-        setError('This reset link is invalid or has expired. Request a new link to continue.')
-        return
-      }
-      if (!response.ok) {
-        setError('We could not update your password. Request a new reset link and try again.')
-        return
-      }
+      await api.resetPassword(token, password)
       setStatus('Password updated. Taking you to sign in...')
       window.setTimeout(() => router.replace('/auth/signin?reset=success'), 1200)
-    } catch {
-      setError('We could not reach the password recovery service. Please try again later.')
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || (err.status === 400 && err.message.includes('not supported by NextAuth.js')))) {
+        setError('Password recovery is not connected yet. Please contact Tochiwears support.')
+      } else if (err instanceof ApiError && (err.status === 400 || err.status === 410)) {
+        setError('This reset link is invalid or has expired. Request a new link to continue.')
+      } else if (err instanceof ApiError) {
+        setError('We could not update your password. Request a new reset link and try again.')
+      } else {
+        setError('We could not reach the password recovery service. Please try again later.')
+      }
     } finally {
       setLoading(false)
     }

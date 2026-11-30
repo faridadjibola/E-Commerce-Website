@@ -1,6 +1,7 @@
 import { NextPage } from 'next'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import api from '../lib/api'
 import { getAllProducts } from '../lib/products'
 import { useCart } from '../components/CartProvider'
@@ -24,6 +25,7 @@ const DELIVERY_OPTIONS = [
 const Checkout: NextPage = () => {
   const router = useRouter()
   const { user, loading: authLoading } = useAuth()
+  const { data: session } = useSession()
   const { items, clearCart, subtotal } = useCart()
   const products = getAllProducts()
 
@@ -51,8 +53,12 @@ const Checkout: NextPage = () => {
   useEffect(() => {
     if (!authLoading && !user) {
       router.replace(`/auth/signin?callbackUrl=${encodeURIComponent(router.asPath)}`)
+      return
     }
-  }, [authLoading, user, router])
+    if (!authLoading && user && !session?.backendToken) {
+      router.replace(`/auth/signin?callbackUrl=${encodeURIComponent(router.asPath)}`)
+    }
+  }, [authLoading, user, router, session?.backendToken])
 
   useEffect(() => {
     if (!authLoading && user && items.length === 0 && !status) {
@@ -71,13 +77,17 @@ const Checkout: NextPage = () => {
       setError('Please complete every delivery field before continuing.')
       return
     }
+    if (!session?.backendToken) {
+      setError('Your session has expired. Please sign in again.')
+      return
+    }
 
     try {
       setSubmitting(true)
       setStatus('Creating your order...')
       const order = await api.createOrder({
         userId: user?.id || user?.email || 'guest',
-        items: items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
+        items: items.map((item) => ({ productId: item.productId, variantId: item.variantId, quantity: item.quantity })),
         address: {
           fullName,
           phone,
@@ -87,7 +97,7 @@ const Checkout: NextPage = () => {
           country: 'Nigeria',
         },
         payment: { method },
-      })
+      }, session?.backendToken)
 
       setStatus('Processing payment...')
 
@@ -136,10 +146,12 @@ const Checkout: NextPage = () => {
   const orderLines = useMemo(() =>
     items.map((item) => {
       const product = products.find((p) => p.id === item.productId)
-      const unitPrice = product ? (product.discount ?? product.price) : 0
+      const unitPrice = typeof item.price === 'number'
+        ? item.price
+        : (product ? (product.discount ?? product.price) : 0)
       return {
         productId: item.productId,
-        name: product?.name || 'Product',
+        name: item.name || product?.name || 'Product',
         quantity: item.quantity,
         price: unitPrice,
       }
@@ -147,7 +159,7 @@ const Checkout: NextPage = () => {
     [items, products]
   )
 
-  if (authLoading || !user) return <p role="status" className="text-sm text-gray-600">Checking your sign-in...</p>
+  if (authLoading || !user || !session?.backendToken) return <p role="status" className="text-sm text-gray-600">Checking your sign-in...</p>
 
   return (
     <div className="space-y-6">

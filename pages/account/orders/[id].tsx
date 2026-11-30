@@ -7,7 +7,7 @@ import { useSession } from 'next-auth/react'
 const OrderDetail: NextPage = () => {
   const router = useRouter()
   const { id } = router.query
-  const { status } = useSession()
+  const { data: session, status } = useSession()
   const [order, setOrder] = useState<any>(null)
 
   useEffect(() => {
@@ -15,16 +15,20 @@ const OrderDetail: NextPage = () => {
       router.replace(`/auth/signin?callbackUrl=${encodeURIComponent(router.asPath)}`)
       return
     }
+    if (status === 'authenticated' && !session.backendToken) {
+      router.replace(`/auth/signin?callbackUrl=${encodeURIComponent(router.asPath)}`)
+      return
+    }
     if (status !== 'authenticated' || !id) return
     ;(async () => {
       try {
-        const o = await api.getOrder(String(id))
+        const o = await api.getOrder(String(id), session.backendToken)
         setOrder(o)
       } catch (e) {
         setOrder(null)
       }
     })()
-  }, [id, status, router])
+  }, [id, status, router, session?.backendToken])
 
   if (status === 'loading' || status === 'unauthenticated') return <div role="status">Checking your sign-in...</div>
   if (!order) return <div>Loading...</div>
@@ -60,8 +64,8 @@ const OrderDetail: NextPage = () => {
 
           <h4 className="mt-6 text-lg font-semibold text-gray-900">Items</h4>
           <ul className="mt-4 space-y-3">
-            {order.items.map((it: any) => (
-              <li key={it.productId} className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm">
+            {(order.items || []).map((it: any) => (
+              <li key={it.variantId || it.productId} className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm">
                 <div>
                   <div className="font-medium text-gray-900">{it.name || it.productId}</div>
                   <div className="mt-1 text-gray-500">Qty {it.quantity}</div>

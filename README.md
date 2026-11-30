@@ -32,11 +32,22 @@ npm install
 Create a `.env.local` file for local configuration when needed:
 
 ```env
-NEXTAUTH_SECRET=replace-with-a-local-secret
+NEXTAUTH_SECRET=replace-with-a-random-secret
+NEXTAUTH_URL=http://localhost:3000
 ADMIN_EMAIL=admin@tochiwears.ng
-NEXT_PUBLIC_API_BASE=
+NEXT_PUBLIC_API_BASE=https://tochiwears-backend.onrender.com
 BLOB_READ_WRITE_TOKEN=your-vercel-blob-token
 ```
+
+For production, configure these variables in the deployment platform (not in `.env.local`):
+
+```env
+NEXTAUTH_SECRET=<long-random-secret-used-only-in-production>
+NEXTAUTH_URL=https://tochiwears.com
+NEXT_PUBLIC_API_BASE=https://tochiwears-backend.onrender.com
+```
+
+Use a stable secret across deployments. Changing it invalidates existing NextAuth JWT sessions.
 
 Start the development server:
 

@@ -1,6 +1,6 @@
 import { signIn } from 'next-auth/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { loginUser } from '../lib/api'
+import { getOrders, loginUser } from '../lib/api'
 
 vi.mock('next-auth/react', () => ({
   getSession: vi.fn(),
@@ -41,5 +41,26 @@ describe('loginUser', () => {
       ok: false,
       error: 'CredentialsSignin',
     })
+  })
+
+  it('sends the backend token on authenticated order requests', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [] }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    try {
+      await expect(getOrders('backend-token')).resolves.toEqual([])
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/orders$/),
+        expect.objectContaining({
+          headers: expect.objectContaining({ Authorization: 'Bearer backend-token' }),
+        })
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

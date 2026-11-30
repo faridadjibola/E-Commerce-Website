@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext } from 'react'
 import { signOut, useSession } from 'next-auth/react'
-import { loginUser } from '../lib/api'
+import { loginUser, logoutBackend } from '../lib/api'
 
 type AuthResult = { ok: boolean; error?: string }
 type AuthContextValue = {
@@ -20,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
+    await logoutBackend((session as any)?.backendToken)
     await signOut({ callbackUrl: '/' })
   }
 

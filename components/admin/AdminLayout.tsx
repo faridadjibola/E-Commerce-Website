@@ -36,9 +36,11 @@ export default function AdminLayout({ title, subtitle, actions, children }: Admi
   const router = useRouter()
   const { data: session, status } = useSession()
   const { logout } = useAuth()
-  const [authState, setAuthState] = useState<'checking' | 'authorized' | 'forbidden'>('checking')
+  const [authState, setAuthState] = useState<'checking' | 'authorized' | 'forbidden' | 'error'>('checking')
   const [me, setMe] = useState<AuthMeUser | null>(null)
   const [slowNotice, setSlowNotice] = useState(false)
+  const [authError, setAuthError] = useState('')
+  const [authAttempt, setAuthAttempt] = useState(0)
 
   const backendToken = (session as any)?.backendToken as string | undefined
 
@@ -56,6 +58,8 @@ export default function AdminLayout({ title, subtitle, actions, children }: Admi
     }
 
     let cancelled = false
+    setAuthState('checking')
+    setAuthError('')
     ;(async () => {
       try {
         const currentUser = await adminApi.getMe(backendToken)
@@ -76,20 +80,15 @@ export default function AdminLayout({ title, subtitle, actions, children }: Admi
           setAuthState('forbidden')
           return
         }
-        // Fallback to session role if /auth/me hits a transient network glitch
-        const sessionRole = (session?.user as any)?.role
-        if (isAdminRole(sessionRole)) {
-          setAuthState('authorized')
-        } else {
-          setAuthState('forbidden')
-        }
+        setAuthError(err instanceof Error ? err.message : 'Unable to verify your admin session.')
+        setAuthState('error')
       }
     })()
 
     return () => {
       cancelled = true
     }
-  }, [status, backendToken, router, session])
+  }, [status, backendToken, router, session, authAttempt])
 
   if (status === 'loading' || authState === 'checking') {
     return (
@@ -132,6 +131,24 @@ export default function AdminLayout({ title, subtitle, actions, children }: Admi
               Sign out
             </button>
           </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (authState === 'error') {
+    return (
+      <div className="flex min-h-[55vh] items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center shadow-sm">
+          <h1 className="text-xl font-semibold text-gray-900">Could not verify access</h1>
+          <p role="alert" className="mt-2 text-sm text-red-700">{authError}</p>
+          <button
+            type="button"
+            onClick={() => setAuthAttempt((attempt) => attempt + 1)}
+            className="mt-6 inline-flex items-center justify-center rounded-xl bg-black px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800"
+          >
+            Try again
+          </button>
         </div>
       </div>
     )

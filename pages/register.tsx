@@ -4,6 +4,7 @@ import type { NextPage } from 'next'
 import { FormEvent, useState } from 'react'
 import { useRouter } from 'next/router'
 import AuthToast from '../components/AuthToast'
+import api, { ApiError } from '../lib/api'
 
 type RegisterFields = 'name' | 'email' | 'phone' | 'password' | 'confirmPassword' | 'terms'
 type Errors = Partial<Record<RegisterFields, string>>
@@ -68,21 +69,17 @@ const Register: NextPage = () => {
 
     setIsLoading(true)
     try {
-      const response = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: form.name.trim(), email: form.email.trim().toLowerCase(), phone: normalizePhone(form.phone), password: form.password }),
-      })
-      if (response.ok) {
-        setNotice('Your account is ready. Taking you to sign in...')
-        window.setTimeout(() => router.push('/auth/signin'), 1200)
-      } else if (response.status === 409) {
+      await api.registerUser(form.name.trim(), form.email.trim().toLowerCase(), form.password, normalizePhone(form.phone))
+      setNotice('Your account is ready. Taking you to sign in...')
+      window.setTimeout(() => router.push('/auth/signin'), 1200)
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 409 || /exist|already/i.test(err.message))) {
         setError('We could not complete sign-up with those details. Try signing in or use password recovery.')
+      } else if (err instanceof ApiError && err.status === 400) {
+        setError(err.message || 'We could not create your account right now. Check your details and try again.')
       } else {
-        setError('We could not create your account right now. Check your details and try again.')
+        setError('We could not reach the sign-up service. Please try again.')
       }
-    } catch {
-      setError('We could not reach the sign-up service. Please try again.')
     } finally {
       setIsLoading(false)
     }

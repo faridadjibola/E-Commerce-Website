@@ -5,14 +5,8 @@ import { useCart } from '../components/CartProvider'
 import { getAllProducts } from '../lib/products'
 
 const Cart: NextPage = () => {
-  const { items, removeFromCart, setQuantity } = useCart()
+  const { items, removeFromCart, setQuantity, subtotal } = useCart()
   const products = getAllProducts()
-
-  const subtotal = items.reduce((sum, it) => {
-    const p = products.find(pp => pp.id === it.productId)
-    const price = p ? (p.discount ?? p.price) : 0
-    return sum + price * it.quantity
-  }, 0)
 
   return (
     <div className="space-y-6">
@@ -36,27 +30,31 @@ const Cart: NextPage = () => {
 
           {items.map(it => {
             const p = products.find(pp => pp.id === it.productId)
-            const price = p ? (p.discount ?? p.price) : 0
+            const name = it.name || p?.name || 'Product'
+            const price = typeof it.price === 'number' ? it.price : (p ? (p.discount ?? p.price) : 0)
+            const image = it.image || p?.images?.[0] || '/tochiwears logo.jpeg'
+            const itemKey = it.id || it.variantId || it.productId
+            const itemActionId = it.id || it.productId
             return (
-              <div key={it.productId} className="flex gap-3 rounded-[22px] border border-gray-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4">
+              <div key={itemKey} className="flex gap-3 rounded-[22px] border border-gray-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4">
                 <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-gray-100 sm:h-28 sm:w-28">
-                  <Image src={p?.images?.[0] || '/tochiwears logo.jpeg'} alt={p?.name || 'Product'} width={120} height={120} className="h-full w-full object-cover" />
+                  <Image src={image} alt={name} width={120} height={120} className="h-full w-full object-cover" />
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-semibold text-gray-900">{p?.name || 'Product'}</div>
+                    <div className="font-semibold text-gray-900">{name}</div>
                     <div className="mt-1 text-sm text-gray-600">₦{price.toLocaleString()}</div>
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-2 py-1" aria-label={`Quantity for ${p?.name || 'product'}`}>
-                      <button type="button" className="flex h-7 w-7 items-center justify-center rounded-full text-base font-medium text-gray-700 transition hover:bg-white" onClick={() => setQuantity(it.productId, it.quantity - 1)} aria-label="Decrease quantity">−</button>
+                    <div className="flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-2 py-1" aria-label={`Quantity for ${name}`}>
+                      <button type="button" className="flex h-7 w-7 items-center justify-center rounded-full text-base font-medium text-gray-700 transition hover:bg-white" onClick={() => setQuantity(itemActionId, it.quantity - 1)} aria-label="Decrease quantity">−</button>
                       <span className="min-w-6 text-center text-sm font-medium text-gray-900">{it.quantity}</span>
-                      <button type="button" className="flex h-7 w-7 items-center justify-center rounded-full text-base font-medium text-gray-700 transition hover:bg-white" onClick={() => setQuantity(it.productId, it.quantity + 1)} aria-label="Increase quantity">+</button>
+                      <button type="button" className="flex h-7 w-7 items-center justify-center rounded-full text-base font-medium text-gray-700 transition hover:bg-white" onClick={() => setQuantity(itemActionId, it.quantity + 1)} aria-label="Increase quantity">+</button>
                     </div>
 
-                    <button className="text-sm font-medium text-red-600 transition hover:text-red-700" onClick={() => removeFromCart(it.productId)}>Remove</button>
+                    <button className="text-sm font-medium text-red-600 transition hover:text-red-700" onClick={() => removeFromCart(itemActionId)}>Remove</button>
                   </div>
                 </div>
               </div>
