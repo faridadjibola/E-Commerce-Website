@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useContext } from 'react'
-import { signIn, signOut, useSession } from 'next-auth/react'
+import { signOut, useSession } from 'next-auth/react'
+import { loginUser } from '../lib/api'
 
 type AuthResult = { ok: boolean; error?: string }
 type AuthContextValue = {
@@ -15,14 +16,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { data: session, status } = useSession()
 
   async function login(email: string, password: string, rememberMe = false): Promise<AuthResult> {
-    const result = await signIn('credentials', {
-      redirect: false,
-      email,
-      password,
-      rememberMe: String(rememberMe),
-    })
-
-    return result?.error ? { ok: false, error: result.error } : { ok: Boolean(result?.ok) }
+    return loginUser(email, password, rememberMe)
   }
 
   async function logout() {

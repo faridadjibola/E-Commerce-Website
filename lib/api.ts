@@ -1,4 +1,4 @@
-import { getSession } from 'next-auth/react'
+import { getSession, signIn } from 'next-auth/react'
 import {
   Product,
   ProductVariant,
@@ -252,7 +252,22 @@ export async function getProduct(slug: string): Promise<Product> {
   return normalizeBackendProduct(unwrapData<any>(res))
 }
 
-// Auth (signin uses NextAuth on the client; signup/password recovery hit Render when NEXT_PUBLIC_API_BASE is set)
+// Auth (login uses NextAuth credentials; signup/password recovery hit Render when NEXT_PUBLIC_API_BASE is set)
+export async function loginUser(
+  email: string,
+  password: string,
+  rememberMe = false
+): Promise<{ ok: boolean; error?: string }> {
+  const result = await signIn('credentials', {
+    redirect: false,
+    email,
+    password,
+    rememberMe: String(rememberMe),
+  })
+
+  return result?.error ? { ok: false, error: result.error } : { ok: Boolean(result?.ok) }
+}
+
 export async function registerUser(
   name: string,
   email: string,
