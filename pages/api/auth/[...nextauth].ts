@@ -1,6 +1,7 @@
 import NextAuth from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { isAdminRole, normalizeRole } from '../../../lib/admin'
+import { parseBackendLoginResponse } from '../../../lib/authResponse'
 import { verifyUser } from '../../../lib/users'
 
 const BACKEND_BASE = (process.env.NEXT_PUBLIC_API_BASE || 'https://tochiwears-backend.onrender.com').replace(/\/+$/, '')
@@ -27,10 +28,9 @@ export default NextAuth({
 
           if (!res || !res.ok) return null
           const json = await res.json().catch(() => null)
-          const payload = json?.data ?? json
-          const token = payload?.token
-          const data = payload?.user ?? payload
-          if (!token || !data?.userId) return null
+          const login = parseBackendLoginResponse(json)
+          if (!login) return null
+          const { token, user: data } = login
 
           let displayName = String(data.email || email)
           try {
