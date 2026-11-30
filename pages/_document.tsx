@@ -11,6 +11,9 @@ export default class MyDocument extends Document {
           <meta name="description" content="Tochiwears curates premium accessories for modern, confident style." />
           <meta property="og:site_name" content="Tochiwears" />
           <meta property="og:type" content="website" />
+          <link rel="icon" href="/favicon.ico" sizes="any" />
+          <link rel="icon" href="/favicon.png" type="image/png" />
+          <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
           <link rel="preconnect" href="https://images.unsplash.com" />
         </Head>
         <body>
