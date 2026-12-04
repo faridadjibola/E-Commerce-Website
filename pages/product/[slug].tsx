@@ -1,16 +1,20 @@
 import { NextPage, GetServerSideProps } from 'next'
 import Image from 'next/image'
-import { getAllProducts, getProductBySlug } from '../../lib/products'
-import api, { ApiError, isExternalBackend } from '../../lib/api'
+import api, { ApiError } from '../../lib/api'
 import { Product } from '../../types/api'
 import ProductCard from '../../components/ProductCard'
 import { useState } from 'react'
 import { useRouter } from 'next/router'
 import { useCart } from '../../components/CartProvider'
 
-type Props = { product?: Product }
+type Props = {
+  product: Product | null
+  relatedProducts: Product[]
+  catalogError?: string
+  relatedProductsError?: boolean
+}
 
-const ProductPage: NextPage<Props> = ({product}) => {
+const ProductPage: NextPage<Props> = ({ product, relatedProducts, catalogError, relatedProductsError }) => {
   const [qty, setQty] = useState(1)
   const [selectedColor, setSelectedColor] = useState<string>('')
   const [error, setError] = useState<string>('')
@@ -19,18 +23,27 @@ const ProductPage: NextPage<Props> = ({product}) => {
   const router = useRouter()
   const cart = useCart()
   
-  if (!product) return <div>Product not found</div>
+  if (!product) {
+    return <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-sm text-red-700">
+      {catalogError || 'This product could not be loaded.'}
+    </p>
+  }
 
-  const related = getAllProducts().filter((item) => item.id !== product.id).slice(0, 4)
+  const canPurchase = Boolean(product.variants?.some((variant) =>
+    variant.active !== false &&
+    (!selectedColor || variant.colour === selectedColor) &&
+    Number(variant.priceKobo) > 0 &&
+    Number(variant.availableQty ?? product.stock) > 0
+  ))
 
   const resolveVariantId = () => {
     if (product.variants && product.variants.length > 0) {
       const matched = selectedColor
-        ? product.variants.find((v) => v.colour === selectedColor)
-        : product.variants.find((v) => v.active !== false) || product.variants[0]
+        ? product.variants.find((variant) => variant.active !== false && variant.colour === selectedColor)
+        : product.variants.find((variant) => variant.active !== false)
       if (matched?.id) return matched.id
     }
-    return product.variantId || product.id
+    return product.variantId || ''
   }
 
   const handleAddToCart = async () => {
@@ -93,9 +106,15 @@ const ProductPage: NextPage<Props> = ({product}) => {
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">{product.name}</h1>
 
           <div className="mt-4 flex items-end gap-3">
-            <div className="text-2xl font-black text-gray-900 sm:text-3xl">₦{(product.discount ?? product.price).toLocaleString()}</div>
-            {product.discount && product.discount !== product.price && (
-              <div className="pb-1 text-sm text-gray-500 line-through">₦{product.price.toLocaleString()}</div>
+            {product.price > 0 ? (
+              <>
+                <div className="text-2xl font-black text-gray-900 sm:text-3xl">₦{(product.discount ?? product.price).toLocaleString()}</div>
+                {product.discount && product.discount !== product.price && (
+                  <div className="pb-1 text-sm text-gray-500 line-through">₦{product.price.toLocaleString()}</div>
+                )}
+              </>
+            ) : (
+              <div className="text-sm font-medium text-gray-600">Price unavailable</div>
             )}
           </div>
 
@@ -144,17 +163,17 @@ const ProductPage: NextPage<Props> = ({product}) => {
             <button
               className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-neutral-950 px-4 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
               onClick={handleAddToCart}
-              disabled={loading}
+              disabled={loading || !canPurchase}
             >
-              {loading ? 'Adding...' : 'Add to Cart'}
+              {loading ? 'Adding...' : canPurchase ? 'Add to Cart' : 'Unavailable'}
             </button>
 
             <button
               className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-900 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
               onClick={handleBuyNow}
-              disabled={loading}
+              disabled={loading || !canPurchase}
             >
-              {loading ? 'Processing...' : 'Buy Now'}
+              {loading ? 'Processing...' : canPurchase ? 'Buy Now' : 'Unavailable'}
             </button>
           </div>
         </div>
@@ -165,30 +184,49 @@ const ProductPage: NextPage<Props> = ({product}) => {
           <h3 className="text-xl font-semibold text-gray-900">You May Also Like</h3>
           <span className="text-sm text-gray-500">Curated picks</span>
         </div>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          {related.map((item) => (
-            <ProductCard key={item.id} product={item} />
-          ))}
-        </div>
+        {relatedProductsError ? (
+          <p role="alert" className="text-sm text-red-700">Recommended products could not be loaded.</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {relatedProducts.map((item) => (
+              <ProductCard key={item.id} product={item} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )
 }
 
 export const getServerSideProps: GetServerSideProps = async (context) => {
-  const slug = context.params?.slug as string
-  if (isExternalBackend()) {
+  const slug = typeof context.params?.slug === 'string' ? context.params.slug : ''
+  if (!slug) return { notFound: true }
+
+  try {
+    const product = await api.getProduct(slug)
+    let relatedProducts: Product[] = []
+    let relatedProductsError = false
     try {
-      const remoteProduct = await api.getProduct(slug)
-      if (remoteProduct?.id) return { props: { product: remoteProduct } }
+      relatedProducts = (await api.getProducts())
+        .filter((item) => item.id !== product.id)
+        .slice(0, 4)
     } catch (error) {
-      if (!(error instanceof ApiError && error.status === 404)) {
-        console.error('Failed to load product from the backend; using local catalog.', error)
-      }
+      console.error('Failed to load related products from the backend.', error)
+      relatedProductsError = true
+    }
+
+    return { props: { product, relatedProducts, relatedProductsError } }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { notFound: true }
+    console.error('Failed to load product from the backend.', error)
+    return {
+      props: {
+        product: null,
+        relatedProducts: [],
+        catalogError: 'The product is temporarily unavailable. Please try again shortly.',
+      },
     }
   }
-  const product = getProductBySlug(slug) || null
-  return { props: { product } }
 }
 
 export default ProductPage

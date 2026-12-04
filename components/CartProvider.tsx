@@ -2,7 +2,6 @@ import React, { createContext, useContext, useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { CartItem } from '../types/api'
 import api, { isExternalBackend } from '../lib/api'
-import { getAllProducts } from '../lib/products'
 
 type CartContextType = {
   items: CartItem[]
@@ -91,14 +90,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setItems([])
   }
 
-  const products = getAllProducts()
   const subtotal = items.reduce((sum, item) => {
-    if (typeof item.price === 'number') {
-      return sum + item.price * item.quantity
-    }
-    const product = products.find((p) => p.id === item.productId)
-    if (!product) return sum
-    return sum + (product.discount ?? product.price) * item.quantity
+    return sum + (typeof item.price === 'number' ? item.price : 0) * item.quantity
   }, 0)
 
   return (

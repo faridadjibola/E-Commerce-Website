@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/router'
 import PageMeta from '../components/PageMeta'
 import ProductCard from '../components/ProductCard'
-import { getAllProducts } from '../lib/products'
+import { useCatalogProducts } from '../lib/useCatalogProducts'
 
 const Shop: React.FC = () => {
   const router = useRouter()
@@ -18,6 +18,7 @@ const Shop: React.FC = () => {
   const [selectedGender, setSelectedGender] = useState('all')
   const [inStockOnly, setInStockOnly] = useState(false)
   const [sortBy, setSortBy] = useState('featured')
+  const { products: allProducts, error, isLoading } = useCatalogProducts()
 
   useEffect(() => {
     const nextQuery = typeof router.query.search === 'string'
@@ -33,14 +34,11 @@ const Shop: React.FC = () => {
   }, [categoryParam])
 
   const categories = useMemo(() => {
-    const allProducts = getAllProducts()
     return ['all', ...new Set(allProducts.map((product) => product.category))]
-  }, [])
+  }, [allProducts])
 
   const products = useMemo(() => {
     const normalizedQuery = searchTerm.trim().toLocaleLowerCase()
-    const allProducts = getAllProducts()
-
     const filtered = allProducts.filter((product) => {
       const matchesCategory = selectedCategory === 'all' || product.category === selectedCategory
       const matchesGender = selectedGender === 'all' || product.gender === selectedGender || product.gender === 'unisex'
@@ -60,7 +58,7 @@ const Shop: React.FC = () => {
       if (sortBy === 'rating') return (b.rating ?? 0) - (a.rating ?? 0)
       return 0
     })
-  }, [searchTerm, selectedCategory, selectedGender, inStockOnly, sortBy])
+  }, [allProducts, searchTerm, selectedCategory, selectedGender, inStockOnly, sortBy])
 
   const applyFilters = (nextSearch: string, nextCategory: string) => {
     const query: Record<string, string> = {}
@@ -170,9 +168,19 @@ const Shop: React.FC = () => {
             </select>
           </div>
 
-          {products.length === 0 ? (
+          {error ? (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-5 py-12 text-center text-sm text-red-700">
+              The product catalog is temporarily unavailable. Please try again shortly.
+            </div>
+          ) : isLoading ? (
+            <div role="status" className="rounded-xl border border-gray-200 bg-gray-50 px-5 py-12 text-center text-sm text-gray-600">
+              Loading products...
+            </div>
+          ) : products.length === 0 ? (
             <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 px-5 py-12 text-center text-sm text-gray-600">
-              No products found. Try a different keyword, category, or clear the current filters.
+              {allProducts.length === 0
+                ? 'No published products yet.'
+                : 'No products found. Try a different keyword, category, or clear the current filters.'}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">

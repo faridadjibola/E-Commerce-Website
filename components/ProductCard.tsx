@@ -17,7 +17,9 @@ const ProductCard: React.FC<{ product: Product; slowImageZoom?: boolean }> = ({ 
           <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-gray-500">Featured</div>
           <h3 className="min-h-[2.75rem] text-sm font-semibold leading-5 text-gray-900 sm:text-base">{product.name}</h3>
           <div className="mt-auto flex items-center justify-between gap-3 pt-3">
-            <div className="text-base font-bold text-gray-900 sm:text-lg">₦{price.toLocaleString()}</div>
+            <div className="text-base font-bold text-gray-900 sm:text-lg">
+              {price > 0 ? `₦${price.toLocaleString()}` : 'Price unavailable'}
+            </div>
             <div className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-700">
               <span aria-hidden="true">★</span>
               <span>{product.rating ?? 0}</span>

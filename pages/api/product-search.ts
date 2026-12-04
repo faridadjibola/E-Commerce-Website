@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { getAllProducts } from '../../lib/products'
+import { ApiError, getProducts } from '../../lib/api'
 
 const MAX_RESULTS = 5
 const REQUEST_LIMIT = 30
@@ -24,7 +24,7 @@ function isRateLimited(req: NextApiRequest) {
   return false
 }
 
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET')
     return res.status(405).json({ error: 'Method not allowed' })
@@ -41,23 +41,31 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
   if (!query) return res.status(400).json({ error: 'A search query is required.' })
 
   const normalizedQuery = query.normalize('NFKC').trim()
-  const products = getAllProducts()
-    .filter((product) => {
-      const searchable = [product.name, product.category, product.description, product.sku, product.slug]
-        .join(' ')
-        .toLocaleLowerCase()
-        .normalize('NFKC')
-      return searchable.includes(normalizedQuery)
-    })
-    .slice(0, requestedLimit)
-    .map(({ id, name, slug, price, category, images }) => ({
-      id,
-      name,
-      slug,
-      price,
-      category,
-      images,
-    }))
+  try {
+    const products = (await getProducts())
+      .filter((product) => {
+        const searchable = [product.name, product.category, product.description, product.sku, product.slug]
+          .join(' ')
+          .toLocaleLowerCase()
+          .normalize('NFKC')
+        return searchable.includes(normalizedQuery)
+      })
+      .slice(0, requestedLimit)
+      .map(({ id, name, slug, price, category, images }) => ({
+        id,
+        name,
+        slug,
+        price,
+        category,
+        images,
+      }))
 
-  return res.status(200).json(products)
+    return res.status(200).json(products)
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return res.status(error.status >= 500 ? 502 : error.status).json({ error: error.message })
+    }
+    console.error('Unable to search the backend product catalog.', error)
+    return res.status(502).json({ error: 'Product search is temporarily unavailable.' })
+  }
 }

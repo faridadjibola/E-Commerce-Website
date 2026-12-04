@@ -6,7 +6,7 @@ import Link from 'next/link'
 import PageMeta from '../components/PageMeta'
 import ProductCard from '../components/ProductCard'
 import RevealCard from '../components/RevealCard'
-import { getAllProducts } from '../lib/products'
+import { useCatalogProducts } from '../lib/useCatalogProducts'
 
 const featuredCategories = [
   { title: 'Jewelry', href: '/jewelry', image: '/products/cuban-link-chain/main.webp', alt: 'Cuban Link Chain jewelry' },
@@ -19,8 +19,10 @@ const Home: NextPage = () => {
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
   const [newsletterMessage, setNewsletterMessage] = useState('')
-  const products = getAllProducts()
-  const newArrivals = products.filter((product) => product.newArrival).slice(0, 6)
+  const { products, error: catalogError, isLoading: catalogLoading } = useCatalogProducts()
+  const newArrivals = [...products]
+    .sort((a, b) => Date.parse(b.publishedAt || '') - Date.parse(a.publishedAt || ''))
+    .slice(0, 6)
   const bestSellers = [...products].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)).slice(0, 6)
   const trendingNow = products.filter((product) => product.discount).slice(0, 6)
 
@@ -133,25 +135,37 @@ const Home: NextPage = () => {
         </div>
       </section>
 
-      <ProductSection title="New Arrivals" items={newArrivals} href="/shop" reveal />
-      <ProductSection title="Best Sellers" items={bestSellers} href="/shop" reveal />
-      <ProductSection title="Trending Now" items={trendingNow} href="/shop" />
+      {catalogError ? (
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-center text-sm text-red-700">
+          The product catalog is temporarily unavailable. Please try again shortly.
+        </p>
+      ) : catalogLoading ? (
+        <p role="status" className="py-6 text-center text-sm text-gray-600">Loading products...</p>
+      ) : products.length === 0 ? (
+        <p className="py-6 text-center text-sm text-gray-600">No published products yet.</p>
+      ) : (
+        <>
+          <ProductSection title="New Arrivals" items={newArrivals} href="/shop" reveal />
+          <ProductSection title="Best Sellers" items={bestSellers} href="/shop" reveal />
+          <ProductSection title="Trending Now" items={trendingNow} href="/shop" />
 
-      <section>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-2xl font-semibold text-gray-900">Curated for You</h2>
-          <Link href="/shop" className="inline-flex items-center text-sm font-medium text-gray-700 transition hover:text-gray-900">
-            View all →
-          </Link>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-          {products.slice(0, 8).map((product, index) => (
-            <RevealCard key={product.id} className="h-full" delay={(index % 4) * 0.1}>
-              <ProductCard product={product} slowImageZoom />
-            </RevealCard>
-          ))}
-        </div>
-      </section>
+          <section>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-2xl font-semibold text-gray-900">Curated for You</h2>
+              <Link href="/shop" className="inline-flex items-center text-sm font-medium text-gray-700 transition hover:text-gray-900">
+                View all →
+              </Link>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+              {products.slice(0, 8).map((product, index) => (
+                <RevealCard key={product.id} className="h-full" delay={(index % 4) * 0.1}>
+                  <ProductCard product={product} slowImageZoom />
+                </RevealCard>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
 
       <section>
         <div className="flex items-center justify-between rounded-lg bg-gray-800 p-8 text-white">

@@ -1,10 +1,11 @@
 import type { NextPage } from 'next'
 import Image from 'next/image'
-import ProductCard from '../components/ProductCard'
-import { getAllProducts } from '../lib/products'
+import CatalogGrid from '../components/CatalogGrid'
+import { useCatalogProducts } from '../lib/useCatalogProducts'
 
 const Belts: NextPage = () => {
-  const items = getAllProducts().filter((p) => p.category.toLowerCase().includes('belt'))
+  const { products, error, isLoading } = useCatalogProducts()
+  const items = products.filter((product) => product.category.toLowerCase().includes('belt'))
 
   return (
     <div className="space-y-8">
@@ -31,11 +32,7 @@ const Belts: NextPage = () => {
         </div>
       </section>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {items.map((product) => (
-          <ProductCard key={product.id} product={product} />
-        ))}
-      </div>
+      <CatalogGrid products={items} error={error} isLoading={isLoading} />
     </div>
   )
 }
