@@ -65,11 +65,11 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 | `npm run start` | Start the production server |
 | `npm run lint` | Run Next.js lint checks |
 | `npm run check:images` | Validate local photos for the 24 catalog additions |
-| `npm run seed:products` | Upsert the 24 products into the local JSON catalog |
+| `npm run seed:products` | Generate the legacy local seed fixture (not used by the storefront) |
 
 ### Product catalog and images
 
-The current app has no database. Seeded products are persisted in `lib/seeded-products.json`; run `npm run seed:products` after editing `scripts/products.seed.json`. The script refuses to run with `NODE_ENV=production` unless `--allow-prod` is explicitly passed. Missing photos use `/products/placeholder.svg` until a valid local primary image is uploaded.
+The storefront reads published products from the backend `GET /api/products` endpoint; the local seed fixture is not used by storefront pages or search. To remove an item that is already stored in the backend, delete or unpublish it through the backend admin rather than deleting local files. The legacy `npm run seed:products` script only generates a local fixture and does not change the live catalog.
 
 See [`public/products/README.md`](public/products/README.md) for all expected photo paths and validation limits. The existing product list still contains legacy Unsplash images, so `images.unsplash.com` remains configured in `next.config.js`; the 24 new seed records use local paths only.
 

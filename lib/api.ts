@@ -1,7 +1,6 @@
 import { getSession, signIn } from 'next-auth/react'
 import {
   Product,
-  ProductVariant,
   User,
   CartItem,
   Order,
@@ -10,6 +9,7 @@ import {
   PaystackInitResponse,
   PaymentInitResponse,
 } from '../types/api'
+import { normalizeBackendProduct } from './normalizeBackendProduct'
 
 const BASE = (process.env.NEXT_PUBLIC_API_BASE || 'https://tochiwears-backend.onrender.com').replace(/\/+$/, '')
 
@@ -79,64 +79,6 @@ function unwrapData<T>(payload: any): T {
   return payload as T
 }
 
-function normalizeBackendProduct(raw: any): Product {
-  const variants: ProductVariant[] = Array.isArray(raw?.variants) ? raw.variants : []
-  const primary = variants.find((v) => v.active !== false) || variants[0]
-
-  const priceKobo = Number(primary?.priceKobo ?? raw?.priceKobo ?? 0)
-  const compareAtKobo = primary?.compareAtPriceKobo != null ? Number(primary.compareAtPriceKobo) : null
-  const hasCompareDiscount = compareAtKobo !== null && compareAtKobo > priceKobo
-
-  const price =
-    typeof raw?.price === 'number'
-      ? raw.price
-      : hasCompareDiscount
-        ? Math.round(compareAtKobo! / 100)
-        : Math.round(priceKobo / 100)
-
-  const discount =
-    typeof raw?.discount === 'number'
-      ? raw.discount
-      : hasCompareDiscount
-        ? Math.round(priceKobo / 100)
-        : undefined
-
-  const totalStock = variants.length
-    ? variants.reduce((sum, v) => sum + Math.max(0, Number(v.availableQty ?? 0)), 0)
-    : Number(raw?.stock ?? 0)
-
-  const colors = Array.from(
-    new Set(variants.map((v) => v.colour).filter((c): c is string => Boolean(c)))
-  )
-  const sizes = Array.from(
-    new Set(variants.map((v) => v.size).filter((s): s is string => Boolean(s)))
-  )
-
-  const images =
-    Array.isArray(raw?.images) && raw.images.length > 0
-      ? raw.images
-      : ['/products/placeholder.svg']
-
-  return {
-    id: String(raw?.id ?? ''),
-    name: String(raw?.name ?? ''),
-    slug: String(raw?.slug ?? ''),
-    price,
-    ...(discount !== undefined ? { discount } : {}),
-    ...(raw?.rating !== undefined ? { rating: Number(raw.rating) } : {}),
-    category: String(raw?.category || 'jewelry'),
-    gender: (raw?.gender as Product['gender']) || 'unisex',
-    images,
-    sku: String(primary?.sku || raw?.sku || raw?.slug || ''),
-    stock: Number.isFinite(totalStock) ? totalStock : 0,
-    description: String(raw?.description || ''),
-    ...(sizes.length ? { sizes } : {}),
-    ...(colors.length ? { colors } : {}),
-    ...(primary?.id ? { variantId: String(primary.id) } : {}),
-    ...(variants.length ? { variants } : {}),
-  }
-}
-
 function normalizeCartItems(payload: any): CartItem[] {
   const unwrapped = unwrapData<any>(payload)
   const rawList = Array.isArray(unwrapped)
@@ -147,6 +89,8 @@ function normalizeCartItems(payload: any): CartItem[] {
 
   return rawList.map((item: any) => {
     const unitKobo = item?.unitPriceKobo ?? item?.priceKobo ?? item?.variant?.priceKobo
+    const rawImage = item?.image ?? item?.product?.images?.[0]
+    const image = typeof rawImage === 'string' ? rawImage : rawImage?.url
     const unitPrice =
       typeof item?.price === 'number'
         ? item.price
@@ -163,8 +107,8 @@ function normalizeCartItems(payload: any): CartItem[] {
         ? { name: String(item?.productName || item?.name || item?.product?.name) }
         : {}),
       ...(unitPrice !== undefined ? { price: unitPrice } : {}),
-      ...(item?.image || item?.product?.images?.[0]
-        ? { image: String(item?.image || item?.product?.images?.[0]) }
+      ...(typeof image === 'string' && image
+        ? { image }
         : {}),
       ...(item?.size || item?.variant?.size ? { size: item?.size || item?.variant?.size } : {}),
       ...(item?.colour || item?.variant?.colour

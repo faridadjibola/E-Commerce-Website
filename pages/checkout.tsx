@@ -3,7 +3,6 @@ import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import api from '../lib/api'
-import { getAllProducts } from '../lib/products'
 import { useCart } from '../components/CartProvider'
 import { useAuth } from '../components/AuthProvider'
 
@@ -27,7 +26,6 @@ const Checkout: NextPage = () => {
   const { user, loading: authLoading } = useAuth()
   const { data: session } = useSession()
   const { items, clearCart, subtotal } = useCart()
-  const products = getAllProducts()
 
   const [method, setMethod] = useState<'opay' | 'moniepoint' | 'bank' | 'card'>('opay')
   const [fullName, setFullName] = useState('')
@@ -145,18 +143,17 @@ const Checkout: NextPage = () => {
 
   const orderLines = useMemo(() =>
     items.map((item) => {
-      const product = products.find((p) => p.id === item.productId)
       const unitPrice = typeof item.price === 'number'
         ? item.price
-        : (product ? (product.discount ?? product.price) : 0)
+        : 0
       return {
         productId: item.productId,
-        name: item.name || product?.name || 'Product',
+        name: item.name || 'Product',
         quantity: item.quantity,
         price: unitPrice,
       }
     }),
-    [items, products]
+    [items]
   )
 
   if (authLoading || !user || !session?.backendToken) return <p role="status" className="text-sm text-gray-600">Checking your sign-in...</p>

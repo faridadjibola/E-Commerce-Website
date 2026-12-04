@@ -2,11 +2,9 @@ import { NextPage } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useCart } from '../components/CartProvider'
-import { getAllProducts } from '../lib/products'
 
 const Cart: NextPage = () => {
   const { items, removeFromCart, setQuantity, subtotal } = useCart()
-  const products = getAllProducts()
 
   return (
     <div className="space-y-6">
@@ -29,10 +27,9 @@ const Cart: NextPage = () => {
           )}
 
           {items.map(it => {
-            const p = products.find(pp => pp.id === it.productId)
-            const name = it.name || p?.name || 'Product'
-            const price = typeof it.price === 'number' ? it.price : (p ? (p.discount ?? p.price) : 0)
-            const image = it.image || p?.images?.[0] || '/tochiwears logo.jpeg'
+            const name = it.name || 'Product'
+            const price = typeof it.price === 'number' ? it.price : 0
+            const image = it.image || '/tochiwears logo.jpeg'
             const itemKey = it.id || it.variantId || it.productId
             const itemActionId = it.id || it.productId
             return (

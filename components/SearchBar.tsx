@@ -36,6 +36,7 @@ export default function SearchBar({
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchProduct[]>([])
   const [loading, setLoading] = useState(false)
+  const [searchError, setSearchError] = useState('')
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
 
@@ -54,6 +55,7 @@ export default function SearchBar({
     const normalizedQuery = query.trim()
     if (normalizedQuery.length < 2) {
       setResults([])
+      setSearchError('')
       setLoading(false)
       return
     }
@@ -61,6 +63,7 @@ export default function SearchBar({
     const controller = new AbortController()
     const timeout = window.setTimeout(async () => {
       setLoading(true)
+      setSearchError('')
       try {
         const params = new URLSearchParams({ query: normalizedQuery, limit: '5' })
         const response = await fetch(`/api/product-search?${params.toString()}`, {
@@ -71,6 +74,7 @@ export default function SearchBar({
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return
         setResults([])
+        setSearchError('Product search is temporarily unavailable. Please try again shortly.')
       } finally {
         setLoading(false)
       }
@@ -173,6 +177,8 @@ export default function SearchBar({
             </div>
           ) : query.trim().length < 2 ? (
             <p className="px-3 py-3 text-sm text-gray-500">Type at least two characters to search.</p>
+          ) : searchError ? (
+            <p role="alert" className="px-3 py-3 text-sm text-red-700">{searchError}</p>
           ) : results.length === 0 ? (
             <p className="px-3 py-3 text-sm text-gray-600">No products found</p>
           ) : (

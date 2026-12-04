@@ -1,5 +1,3 @@
-import seededProducts from './seeded-products.json'
-
 export type ProductCategory = 'jewelry' | 'watches' | 'belts' | 'glasses'
 export type ProductGender = 'men' | 'women' | 'unisex'
 
@@ -82,9 +80,7 @@ export function normalizeProductInput(data: Partial<Product>) {
   }
 }
 
-const EXISTING_PRODUCTS: Product[] = []
-
-export const PRODUCTS: Product[] = [...EXISTING_PRODUCTS, ...(seededProducts as Product[])]
+export const PRODUCTS: Product[] = []
 
 export function getAllProducts() {
   return PRODUCTS

@@ -26,6 +26,8 @@ export type Product = {
   colors?: string[]
   variantId?: string
   variants?: ProductVariant[]
+  publishedAt?: string
+  newArrival?: boolean
 }
 
 export type User = {
