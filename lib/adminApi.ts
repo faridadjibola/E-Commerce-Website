@@ -68,10 +68,21 @@ export type AdminProductSummary = {
 export type AdminProductImage = {
   id: string
   url: string
-  storageKey?: string | null
   alt?: string | null
   colour?: string | null
   position?: number
+}
+
+export type AdminProductImageUploadSignature = {
+  uploadUrl: string
+  fields: Record<string, string>
+  expiresAt: string
+  maxFileBytes: number
+}
+
+export type CloudinaryImageUpload = {
+  publicId: string
+  url?: string
 }
 
 export type AdminVariant = {
@@ -281,6 +292,63 @@ function buildQuery(params: Record<string, string | number | undefined>) {
   return qs ? `?${qs}` : ''
 }
 
+function uploadToSignedCloudinary(
+  signature: AdminProductImageUploadSignature,
+  file: File,
+  onProgress?: (percentage: number) => void
+): Promise<CloudinaryImageUpload> {
+  const form = new FormData()
+  Object.entries(signature.fields).forEach(([key, value]) => form.append(key, value))
+  form.append('file', file)
+
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('POST', signature.uploadUrl)
+    request.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.round((event.loaded / event.total) * 100))
+      }
+    })
+    request.addEventListener('error', () =>
+      reject(new Error('Network or CORS error while uploading directly to Cloudinary.'))
+    )
+    request.addEventListener('abort', () => reject(new Error('Cloud image upload was cancelled.')))
+    request.addEventListener('load', () => {
+      let result: {
+        public_id?: string
+        secure_url?: string
+        url?: string
+        error?: { message?: string }
+      } = {}
+      try {
+        result = JSON.parse(request.responseText)
+      } catch {
+        if (request.status >= 200 && request.status < 300) {
+          reject(new Error('Cloud image upload returned an invalid response.'))
+          return
+        }
+      }
+
+      if (request.status < 200 || request.status >= 300) {
+        reject(
+          new Error(
+            result.error?.message
+              ? `Cloudinary upload failed (HTTP ${request.status}): ${result.error.message}`
+              : `Cloudinary upload failed (HTTP ${request.status}).`
+          )
+        )
+        return
+      }
+      if (!result.public_id) {
+        reject(new Error('Cloud image upload did not return a public ID.'))
+        return
+      }
+      resolve({ publicId: result.public_id, url: result.secure_url || result.url })
+    })
+    request.send(form)
+  })
+}
+
 export const adminApi = {
   async getMe(token?: string): Promise<AuthMeUser> {
     const res = await adminFetch<{ data: AuthMeUser }>('/auth/me', { token })
@@ -368,9 +436,48 @@ export const adminApi = {
     return Array.isArray(res.data) ? res.data : []
   },
 
+  async createProductImageUploadSignature(
+    productId: string,
+    token?: string
+  ): Promise<AdminProductImageUploadSignature> {
+    const res = await adminFetch<{ data: AdminProductImageUploadSignature }>('/admin/uploads/sign', {
+      method: 'POST',
+      token,
+      body: JSON.stringify({ productId }),
+    })
+    return res.data
+  },
+
+  async uploadProductImageFile(
+    signature: AdminProductImageUploadSignature,
+    file: File,
+    onProgress?: (percentage: number) => void
+  ): Promise<CloudinaryImageUpload> {
+    if (
+      typeof signature.uploadUrl !== 'string' ||
+      typeof signature.fields !== 'object' ||
+      signature.fields === null ||
+      !Number.isFinite(signature.maxFileBytes) ||
+      signature.maxFileBytes <= 0
+    ) {
+      throw new Error('The backend returned an invalid image upload signature.')
+    }
+    if (file.size > signature.maxFileBytes) {
+      throw new Error(`The backend upload limit is ${Math.round(signature.maxFileBytes / 1024 / 1024)} MB.`)
+    }
+    return uploadToSignedCloudinary(signature, file, onProgress)
+  },
+
   async addProductImage(
     productId: string,
-    payload: { url?: string; storageKey?: string; alt?: string; colour?: string; position?: number },
+    payload: {
+      publicId?: string
+      url?: string
+      storageKey?: string
+      alt?: string
+      colour?: string
+      position?: number
+    },
     token?: string
   ): Promise<AdminProductImage> {
     const res = await adminFetch<{ data: AdminProductImage }>(

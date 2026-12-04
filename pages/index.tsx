@@ -5,7 +5,15 @@ import Image from 'next/image'
 import Link from 'next/link'
 import PageMeta from '../components/PageMeta'
 import ProductCard from '../components/ProductCard'
+import RevealCard from '../components/RevealCard'
 import { getAllProducts } from '../lib/products'
+
+const featuredCategories = [
+  { title: 'Jewelry', href: '/jewelry', image: '/products/cuban-link-chain/main.webp', alt: 'Cuban Link Chain jewelry' },
+  { title: 'Wristwatches', href: '/watches', image: '/products/oversized-chronograph-watch/main.webp', alt: 'Oversized chronograph wristwatch' },
+  { title: 'Belts', href: '/belts', image: '/products/oversized-buckle-leather-belt/main.webp', alt: 'Oversized buckle leather belt' },
+  { title: 'Glasses', href: '/glasses', image: '/products/oversized-square-shades/main.webp', alt: 'Oversized square sunglasses' },
+]
 
 const Home: NextPage = () => {
   const [newsletterEmail, setNewsletterEmail] = useState('')
@@ -42,10 +50,12 @@ const Home: NextPage = () => {
     title,
     items,
     href,
+    reveal = false,
   }: {
     title: string
     items: typeof products
     href: string
+    reveal?: boolean
   }) => (
     <section>
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -55,8 +65,14 @@ const Home: NextPage = () => {
         </Link>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {items.map((product) => (
-          <ProductCard key={product.id} product={product} />
+        {items.map((product, index) => (
+          reveal ? (
+            <RevealCard key={product.id} className="h-full" delay={(index % 4) * 0.1}>
+              <ProductCard product={product} slowImageZoom />
+            </RevealCard>
+          ) : (
+            <ProductCard key={product.id} product={product} />
+          )
         ))}
       </div>
     </section>
@@ -94,54 +110,31 @@ const Home: NextPage = () => {
       <section>
         <h2 className="mb-4 text-xl font-semibold text-gray-900 sm:text-2xl">Featured Categories</h2>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <Link href="/jewelry" className="group overflow-hidden rounded-lg border bg-white">
-            <div className="relative h-48 overflow-hidden">
-              <Image src="/products/cuban-link-chain/main.webp" alt="Cuban Link Chain jewelry" fill sizes="(max-width: 768px) 50vw, 25vw" className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105" />
-              <div className="absolute inset-0 bg-black/15" />
-            </div>
-            <div className="p-4">
-              <h3 className="font-semibold text-gray-900">Jewelry</h3>
-              <div className="mt-2 text-sm text-gray-600">Shop Now →</div>
-            </div>
-          </Link>
-
-          <Link href="/watches" className="group overflow-hidden rounded-lg border bg-white">
-            <div className="relative h-48 overflow-hidden">
-              <Image src="/products/oversized-chronograph-watch/main.webp" alt="Oversized chronograph wristwatch" fill sizes="(max-width: 768px) 50vw, 25vw" className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105" />
-              <div className="absolute inset-0 bg-black/15" />
-            </div>
-            <div className="p-4">
-              <h3 className="font-semibold text-gray-900">Wristwatches</h3>
-              <div className="mt-2 text-sm text-gray-600">Shop Now →</div>
-            </div>
-          </Link>
-
-          <Link href="/belts" className="group overflow-hidden rounded-lg border bg-white">
-            <div className="relative h-48 overflow-hidden">
-              <Image src="/products/oversized-buckle-leather-belt/main.webp" alt="Oversized buckle leather belt" fill sizes="(max-width: 768px) 50vw, 25vw" className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105" />
-              <div className="absolute inset-0 bg-black/15" />
-            </div>
-            <div className="p-4">
-              <h3 className="font-semibold text-gray-900">Belts</h3>
-              <div className="mt-2 text-sm text-gray-600">Shop Now →</div>
-            </div>
-          </Link>
-
-          <Link href="/glasses" className="group overflow-hidden rounded-lg border bg-white">
-            <div className="relative h-48 overflow-hidden">
-              <Image src="/products/oversized-square-shades/main.webp" alt="Oversized square sunglasses" fill sizes="(max-width: 768px) 50vw, 25vw" className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105" />
-              <div className="absolute inset-0 bg-black/15" />
-            </div>
-            <div className="p-4">
-              <h3 className="font-semibold text-gray-900">Glasses</h3>
-              <div className="mt-2 text-sm text-gray-600">Shop Now →</div>
-            </div>
-          </Link>
+          {featuredCategories.map((category, index) => (
+            <RevealCard key={category.href} className="h-full" delay={(index % 4) * 0.1}>
+              <Link href={category.href} className="group block h-full overflow-hidden rounded-lg border bg-white">
+                <div className="relative h-48 overflow-hidden">
+                  <Image
+                    src={category.image}
+                    alt={category.alt}
+                    fill
+                    sizes="(max-width: 768px) 50vw, 25vw"
+                    className="h-full w-full object-cover object-center motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-black/15" />
+                </div>
+                <div className="p-4">
+                  <h3 className="font-semibold text-gray-900">{category.title}</h3>
+                  <div className="mt-2 text-sm text-gray-600">Shop Now →</div>
+                </div>
+              </Link>
+            </RevealCard>
+          ))}
         </div>
       </section>
 
-      <ProductSection title="New Arrivals" items={newArrivals} href="/shop" />
-      <ProductSection title="Best Sellers" items={bestSellers} href="/shop" />
+      <ProductSection title="New Arrivals" items={newArrivals} href="/shop" reveal />
+      <ProductSection title="Best Sellers" items={bestSellers} href="/shop" reveal />
       <ProductSection title="Trending Now" items={trendingNow} href="/shop" />
 
       <section>
@@ -152,8 +145,10 @@ const Home: NextPage = () => {
           </Link>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-          {products.slice(0, 8).map((product) => (
-            <ProductCard key={product.id} product={product} />
+          {products.slice(0, 8).map((product, index) => (
+            <RevealCard key={product.id} className="h-full" delay={(index % 4) * 0.1}>
+              <ProductCard product={product} slowImageZoom />
+            </RevealCard>
           ))}
         </div>
       </section>

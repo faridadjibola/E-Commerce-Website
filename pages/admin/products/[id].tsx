@@ -309,6 +309,7 @@ const EditProductPage: NextPage = () => {
 
           <ProductImagesManager
             productId={product.id}
+            productName={product.name}
             images={product.images || []}
             token={backendToken}
             onRefresh={loadData}

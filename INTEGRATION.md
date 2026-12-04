@@ -56,3 +56,9 @@ Contact
 Newsletter
 - Configure `NEWSLETTER_WEBHOOK_URL` with a trusted server-side endpoint that accepts `POST` JSON `{ email, source }` and returns a 2xx response after recording the subscription.
 - Optionally configure `NEWSLETTER_WEBHOOK_API_KEY`; it is sent as a Bearer token and is never exposed to the browser.
+
+Product image admin API
+- The edit page uses the backend's signed direct-to-Cloudinary flow. `POST /admin/uploads/sign` accepts `{ productId }` and returns `{ uploadUrl, fields, expiresAt, maxFileBytes }`. The browser posts those signed fields and the selected file directly to `uploadUrl`, then sends the returned Cloudinary `public_id` to `POST /admin/products/{id}/images` as `{ publicId }`.
+- The existing product image API supports `JPG`, `PNG`, `WebP`, and `AVIF` up to 10 MB. The admin uploader intentionally accepts JPG, PNG, and WebP up to 5 MB.
+- The attached image response follows `ProductImage`: `id`, `url`, optional `alt`, `position`, and optional `colour`. `DELETE /admin/images/{imageId}` removes the image from the product and Cloudinary.
+- Configure Cloudinary credentials on the backend, not the frontend. The frontend needs the existing `NEXT_PUBLIC_API_BASE` and an authenticated admin bearer token.
