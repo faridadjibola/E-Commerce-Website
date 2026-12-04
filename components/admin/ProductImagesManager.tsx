@@ -1,100 +1,158 @@
-import { FormEvent, useState } from 'react'
-import { ImagePlus, Trash2 } from 'lucide-react'
-import { adminApi, AdminProductImage, extractFieldErrors } from '../../lib/adminApi'
+import { ChangeEvent, DragEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { ImagePlus, LoaderCircle, RotateCw } from 'lucide-react'
+import { adminApi, AdminProductImage } from '../../lib/adminApi'
 import { AdminErrorBanner } from './AdminUi'
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024
+const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 type Props = {
   productId: string
+  productName: string
   images: AdminProductImage[]
   token?: string
   onRefresh: () => Promise<void>
 }
 
-export default function ProductImagesManager({ productId, images, token, onRefresh }: Props) {
-  const [url, setUrl] = useState('')
-  const [storageKey, setStorageKey] = useState('')
-  const [alt, setAlt] = useState('')
-  const [colour, setColour] = useState('')
-  const [position, setPosition] = useState('')
-  const [uploading, setUploading] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+type PendingUpload = {
+  id: string
+  file: File
+  previewUrl: string
+  progress: number
+  status: 'signing' | 'uploading' | 'attaching' | 'error'
+  publicId?: string
+  uploadedUrl?: string
+  error?: string
+}
 
-  async function handleFileUpload(files: FileList | null) {
-    if (!files || files.length === 0) return
-    setUploading(true)
-    setError('')
-    try {
-      const file = files[0]
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(String(reader.result || ''))
-        reader.onerror = () => reject(new Error('Could not read selected file.'))
-        reader.readAsDataURL(file)
-      })
-      const res = await fetch('/api/admin/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: `${Date.now()}-${file.name}`, data: dataUrl }),
-      })
-      const json = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(json.error || 'Image upload failed.')
-      setUrl(json.url)
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? `${err.message} You can also paste an image URL or R2 storageKey directly.`
-          : 'Upload failed.'
-      )
-    } finally {
-      setUploading(false)
-    }
+async function readJsonResponse<T>(response: Response): Promise<T> {
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error(typeof body.error === 'string' ? body.error : 'Image request failed.')
+  }
+  return body as T
+}
+
+export default function ProductImagesManager({
+  productId,
+  productName,
+  images,
+  token,
+  onRefresh,
+}: Props) {
+  const [managedImages, setManagedImages] = useState(images)
+  const [uploads, setUploads] = useState<PendingUpload[]>([])
+  const [errors, setErrors] = useState<string[]>([])
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setManagedImages(images)
+  }, [images])
+
+  function updatePending(id: string, patch: Partial<PendingUpload>) {
+    setUploads((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)))
   }
 
-  async function handleAddImage(event: FormEvent) {
-    event.preventDefault()
-    if (!url.trim() && !storageKey.trim()) {
-      setError('Provide either an image URL or a storage key.')
-      return
-    }
-    setSaving(true)
-    setError('')
-    setFieldErrors({})
+  function addFiles(fileList: FileList | File[]) {
+    const accepted: PendingUpload[] = []
+    const rejected: string[] = []
+
+    Array.from(fileList).forEach((file, index) => {
+      if (!ACCEPTED_TYPES.includes(file.type)) {
+        rejected.push(`${file.name}: choose a JPG, PNG, or WebP image.`)
+        return
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        rejected.push(`${file.name}: the file is larger than 5 MB.`)
+        return
+      }
+      if (file.size === 0) {
+        rejected.push(`${file.name}: the file is empty.`)
+        return
+      }
+
+      accepted.push({
+        id: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        progress: 0,
+        status: 'signing',
+      })
+    })
+
+    setErrors(rejected)
+    if (!accepted.length) return
+
+    setUploads((current) => [...current, ...accepted])
+    accepted.forEach((item) => {
+      void uploadAndAttach(item)
+    })
+  }
+
+  async function uploadAndAttach(initialItem: PendingUpload) {
+    let item = initialItem
+    let stage = 'requesting upload authorization'
     try {
-      await adminApi.addProductImage(
+      if (!item.publicId) {
+        updatePending(item.id, { status: 'signing', progress: 0, error: undefined })
+        const signature = await adminApi.createProductImageUploadSignature(productId, token)
+        stage = 'uploading to Cloudinary'
+        const uploaded = await adminApi.uploadProductImageFile(signature, item.file, (progress) => {
+          updatePending(item.id, { status: 'uploading', progress: Math.round(progress * 0.9) })
+        })
+        item = { ...item, publicId: uploaded.publicId, uploadedUrl: uploaded.url }
+        updatePending(item.id, { publicId: item.publicId, uploadedUrl: item.uploadedUrl })
+      }
+
+      stage = 'attaching the image to the product'
+      updatePending(item.id, { status: 'attaching', progress: 95 })
+      const saved = await adminApi.addProductImage(
         productId,
-        {
-          ...(url.trim() ? { url: url.trim() } : {}),
-          ...(storageKey.trim() ? { storageKey: storageKey.trim() } : {}),
-          ...(alt.trim() ? { alt: alt.trim() } : {}),
-          ...(colour.trim() ? { colour: colour.trim() } : {}),
-          ...(position.trim() !== '' ? { position: Number(position) } : {}),
-        },
+        { publicId: item.publicId },
         token
       )
-      setUrl('')
-      setStorageKey('')
-      setAlt('')
-      setColour('')
-      setPosition('')
-      await onRefresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to attach image.')
-      setFieldErrors(extractFieldErrors(err))
-    } finally {
-      setSaving(false)
+      const newImage: AdminProductImage = {
+        ...saved,
+        url: saved.url || item.uploadedUrl || '',
+      }
+      setManagedImages((current) =>
+        [...current, newImage].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      )
+      setUploads((current) => current.filter((uploadItem) => uploadItem.id !== item.id))
+      URL.revokeObjectURL(item.previewUrl)
+      try {
+        await onRefresh()
+      } catch (refreshError) {
+        setErrors([
+          refreshError instanceof Error
+            ? refreshError.message
+            : 'Image saved, but the list could not be refreshed.',
+        ])
+      }
+    } catch (error) {
+      updatePending(item.id, {
+        status: 'error',
+        error: `${stage}: ${error instanceof Error ? error.message : 'image upload failed.'}`,
+      })
     }
   }
 
-  async function handleRemoveImage(imageId: string) {
-    if (!window.confirm('Remove this image from the product?')) return
-    setError('')
-    try {
-      await adminApi.deleteProductImage(imageId, token)
-      await onRefresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to remove image.')
+  function handleFileInput(event: ChangeEvent<HTMLInputElement>) {
+    if (event.target.files) addFiles(event.target.files)
+    event.target.value = ''
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setIsDraggingFiles(false)
+    addFiles(event.dataTransfer.files)
+  }
+
+  function handleDropZoneKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      fileInputRef.current?.click()
     }
   }
 
@@ -102,122 +160,126 @@ export default function ProductImagesManager({ productId, images, token, onRefre
     <section className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
       <div>
         <h2 className="text-lg font-semibold text-gray-900">Product Images</h2>
-        <p className="text-xs text-gray-500">
-          Upload to storage first or paste a CDN URL / R2 storage key, then attach it with optional alt text and colour tag.
+      </div>
+
+      {errors.map((message, index) => (
+        <AdminErrorBanner key={`${index}-${message}`} message={message} />
+      ))}
+
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label="Choose or drop product images"
+        onClick={(event) => {
+          if (event.target !== fileInputRef.current) fileInputRef.current?.click()
+        }}
+        onKeyDown={handleDropZoneKeyDown}
+        onDragEnter={(event) => {
+          event.preventDefault()
+          setIsDraggingFiles(true)
+        }}
+        onDragOver={(event) => event.preventDefault()}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setIsDraggingFiles(false)
+          }
+        }}
+        onDrop={handleDrop}
+        className={`cursor-pointer rounded-xl border-2 border-dashed px-4 py-8 text-center outline-none transition focus:ring-2 focus:ring-black ${
+          isDraggingFiles
+            ? 'border-black bg-gray-100'
+            : 'border-gray-300 bg-gray-50 hover:border-gray-500 hover:bg-white'
+        }`}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          onChange={handleFileInput}
+          aria-label="Select product image files"
+        />
+        <ImagePlus className="mx-auto mb-2 h-6 w-6 text-gray-500" aria-hidden="true" />
+        <p className="text-sm font-semibold text-gray-800">
+          {managedImages.length || uploads.length
+            ? 'Drag images here or click to upload'
+            : 'No product images yet. Drag images here or click to upload'}
+        </p>
+        <p className="mt-1 text-xs text-gray-500">JPG, PNG, or WebP · up to 5 MB each</p>
+        <p className="sr-only" aria-live="polite">
+          {isDraggingFiles ? 'Drop images to upload.' : ''}
         </p>
       </div>
 
-      <AdminErrorBanner message={error} />
-
-      {images.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {images.map((img) => (
-            <div key={img.id} className="overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+      {uploads.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {uploads.map((item) => (
+            <div key={item.id} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={img.url}
-                alt={img.alt || 'Product image'}
-                className="h-40 w-full bg-white object-cover"
-              />
-              <div className="space-y-1 p-3 text-xs">
-                <div className="truncate font-medium text-gray-900">{img.alt || 'No alt text'}</div>
-                <div className="flex items-center justify-between text-gray-500">
-                  <span>{img.colour ? `Colour: ${img.colour}` : 'All colours'}</span>
-                  <span>Pos {img.position ?? 0}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveImage(img.id)}
-                  className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Remove
-                </button>
+              <img src={item.previewUrl} alt="" className="h-36 w-full bg-gray-50 object-cover" />
+              <div className="space-y-2 p-3">
+                <p className="truncate text-xs font-medium text-gray-800">{item.file.name}</p>
+                {item.status === 'error' ? (
+                  <div>
+                    <p role="alert" className="text-xs text-red-600">{item.error}</p>
+                    <button
+                      type="button"
+                      onClick={() => void uploadAndAttach(item)}
+                      className="mt-2 inline-flex items-center gap-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Retry
+                    </button>
+                  </div>
+                ) : (
+                  <div aria-live="polite">
+                    <div className="mb-1 flex items-center justify-between text-xs text-gray-500">
+                      <span>
+                        {item.status === 'signing'
+                          ? 'Preparing upload'
+                          : item.status === 'uploading'
+                            ? 'Uploading'
+                            : 'Saving image'}
+                      </span>
+                      <span>{item.progress}%</span>
+                    </div>
+                    <div
+                      role="progressbar"
+                      aria-label={`Uploading ${item.file.name}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={item.progress}
+                      className="h-1.5 overflow-hidden rounded-full bg-gray-200"
+                    >
+                      <div
+                        className="h-full bg-black transition-all"
+                        style={{ width: `${item.progress}%` }}
+                      />
+                    </div>
+                    <LoaderCircle className="mt-2 h-4 w-4 animate-spin text-gray-500" aria-hidden="true" />
+                  </div>
+                )}
               </div>
             </div>
           ))}
         </div>
-      ) : (
-        <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">
-          No images attached yet.
-        </div>
       )}
 
-      <form onSubmit={handleAddImage} className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-gray-900">Add image</span>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
-            <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-            {uploading ? 'Uploading...' : 'Upload file to Blob'}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
-              onChange={(e) => handleFileUpload(e.target.files)}
-            />
-          </label>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="lg:col-span-2">
-            <label className="mb-1 block text-xs font-medium text-gray-700">Image URL</label>
-            <input
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://cdn.example.com/belt-1.jpg"
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
-            />
-            {fieldErrors.url && <p className="mt-1 text-xs text-red-600">{fieldErrors.url}</p>}
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-gray-700">Or Storage Key</label>
-            <input
-              value={storageKey}
-              onChange={(e) => setStorageKey(e.target.value)}
-              placeholder="products/belt-1.jpg"
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-gray-700">Alt text</label>
-            <input
-              value={alt}
-              onChange={(e) => setAlt(e.target.value)}
-              placeholder="Front view"
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-gray-700">Colour tag / Pos</label>
-            <div className="flex gap-2">
-              <input
-                value={colour}
-                onChange={(e) => setColour(e.target.value)}
-                placeholder="Black"
-                className="w-2/3 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-sm"
-              />
-              <input
-                type="number"
-                min="0"
-                value={position}
-                onChange={(e) => setPosition(e.target.value)}
-                placeholder="0"
-                className="w-1/3 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-sm"
+      {managedImages.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {managedImages.map((image, index) => (
+            <div key={image.id} className="overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={image.url}
+                alt={image.alt || `${productName} image ${index + 1}`}
+                className="h-32 w-full bg-white object-cover"
               />
             </div>
-          </div>
+          ))}
         </div>
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={saving || uploading}
-            className="rounded-lg bg-black px-4 py-2 text-xs font-semibold text-white transition hover:bg-gray-800 disabled:opacity-60"
-          >
-            {saving ? 'Attaching...' : 'Attach image'}
-          </button>
-        </div>
-      </form>
+      )}
     </section>
   )
 }

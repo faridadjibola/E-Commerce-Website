@@ -36,7 +36,6 @@ NEXTAUTH_SECRET=replace-with-a-random-secret
 NEXTAUTH_URL=http://localhost:3000
 ADMIN_EMAIL=admin@tochiwears.ng
 NEXT_PUBLIC_API_BASE=https://tochiwears-backend.onrender.com
-BLOB_READ_WRITE_TOKEN=your-vercel-blob-token
 ```
 
 For production, configure these variables in the deployment platform (not in `.env.local`):
@@ -74,7 +73,7 @@ The current app has no database. Seeded products are persisted in `lib/seeded-pr
 
 See [`public/products/README.md`](public/products/README.md) for all expected photo paths and validation limits. The existing product list still contains legacy Unsplash images, so `images.unsplash.com` remains configured in `next.config.js`; the 24 new seed records use local paths only.
 
-Admin image uploads are stored in Vercel Blob, not the deployment filesystem. Configure `BLOB_READ_WRITE_TOKEN` in `.env.local` for local admin uploads and in deployment secrets for production. Uploads are checked by file signature, capped at 2 MB, and must be at least 800 x 800 pixels.
+Admin product images use the backend's signed Cloudinary upload flow. Configure the Cloudinary credentials on the backend; the frontend uses `NEXT_PUBLIC_API_BASE` and the admin's bearer token to request a signed upload, upload the image directly, and attach its `publicId` to the product. The image editor accepts JPG, PNG, and WebP files up to 5 MB.
 
 ## Project Structure
 

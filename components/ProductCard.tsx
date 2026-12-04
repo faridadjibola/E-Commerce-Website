@@ -2,13 +2,16 @@ import Link from 'next/link'
 import { Product } from '../lib/products'
 import SafeImage from './SafeImage'
 
-const ProductCard: React.FC<{product: Product}> = ({product}) => {
+const ProductCard: React.FC<{ product: Product; slowImageZoom?: boolean }> = ({ product, slowImageZoom = false }) => {
   const price = product.discount ?? product.price
+  const imageMotionClass = slowImageZoom
+    ? 'motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105'
+    : 'transition-transform duration-300 group-hover:scale-105'
   return (
-    <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
+    <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm motion-safe:transition-transform motion-safe:duration-200 motion-safe:hover:-translate-y-1 hover:shadow-lg">
       <Link href={`/product/${product.slug}`} className="flex h-full flex-col">
         <div className="relative h-48 overflow-hidden bg-gray-100 sm:h-52 md:h-60">
-          <SafeImage src={product.images[0]} alt={`${product.name} product photo`} width={600} height={600} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+          <SafeImage src={product.images[0]} alt={`${product.name} product photo`} width={600} height={600} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className={`h-full w-full object-cover ${imageMotionClass}`} />
         </div>
         <div className="flex flex-1 flex-col p-3 sm:p-4">
           <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-gray-500">Featured</div>
