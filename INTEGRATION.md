@@ -19,14 +19,17 @@ Cart
 - DELETE `/api/cart?productId=...` -> removes item
 
 Orders
-- POST `/api/orders` -> accepts `CreateOrderRequest` (see `openapi.yaml`) and returns created order with `id` and `status`.
-- GET `/api/orders/{id}` -> order details
+- POST `/orders` -> creates an order from the authenticated user's cart and delivery details, and returns its `id`, `status`, and backend-calculated total.
+- GET `/orders/{id}` -> order details and authoritative payment/order status.
 
-Payments (Moniepoint, Bank Transfer, Card)
-- Moniepoint: POST `/api/payments/moniepoint/initiate` with `{ amount, email }` -> returns `{ reference, authorization_url }` to redirect the customer for payment.
-- Card: POST `/api/payments/card/initiate` with `{ amount, email }` -> returns `{ reference, authorization_url }` for 3DS or hosted checkout.
-- Bank Transfer: POST `/api/payments/bank/initiate` with `{ amount, email }` -> returns bank instructions: `{ reference, account_number, account_name, bank_name }` for customer to pay via bank transfer.
-- Webhooks: implement webhook endpoints for your chosen providers (e.g. `/api/payments/moniepoint/webhook`, `/api/payments/card/webhook`, `/api/payments/bank/webhook`) and verify signatures according to provider docs.
+Admin delivery fees
+- GET `/admin/delivery-fees` -> returns `data.states` with each state's `feeKobo` and `data.zones` with delivery-zone IDs.
+- PUT `/admin/delivery-fees/{state}` with `{ feeKobo }` -> updates one state's fee; the backend regroups zones.
+- PATCH `/admin/delivery-zones/{id}` with `{ feeKobo }` -> updates the fee for a whole zone.
+- The admin screen accepts fees in naira and converts to kobo before saving.
+
+- Payment: POST `/orders/{id}/pay` with `{ callbackUrl }` -> returns `{ reference, authorization_url }`. The frontend redirects to Paystack and supplies `/checkout/complete?orderId={id}` as the return URL.
+- Completion: `/checkout/complete` loads the authenticated order and displays its backend-reported status. A return from Paystack alone is not treated as payment confirmation; the order status must be updated by backend verification/webhook.
 
 Notes:
 - Amounts: agreed convention is to use the smallest currency unit (kobo) for NGN when required by providers; document per-provider.

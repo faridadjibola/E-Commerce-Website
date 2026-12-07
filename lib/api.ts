@@ -8,6 +8,7 @@ import {
   CreateOrderRequest,
   PaystackInitResponse,
   PaymentInitResponse,
+  OrderPaymentResponse,
 } from '../types/api'
 import { normalizeBackendProduct } from './normalizeBackendProduct'
 
@@ -379,6 +380,30 @@ export async function getOrder(orderId: string, token?: string): Promise<Order> 
   return normalizeOrder(res)
 }
 
+export async function payOrder(
+  orderId: string,
+  callbackUrl: string,
+  token?: string
+): Promise<OrderPaymentResponse> {
+  const res = await fetchJson<any>(`/orders/${encodeURIComponent(orderId)}/pay`, {
+    method: 'POST',
+    token,
+    body: JSON.stringify({ callbackUrl }),
+  })
+  const payment = unwrapData<any>(res)
+  if (
+    typeof payment?.reference !== 'string' ||
+    typeof payment?.authorization_url !== 'string' ||
+    !payment.authorization_url
+  ) {
+    throw new ApiError('The payment service returned an invalid checkout response.', 502)
+  }
+  return {
+    reference: payment.reference,
+    authorization_url: payment.authorization_url,
+  }
+}
+
 export async function getOrders(token?: string): Promise<Order[]> {
   const path = BASE ? '/orders' : '/api/orders'
   const res = await fetchJson<any>(path, { token })
@@ -434,6 +459,7 @@ const api = {
   createOrder,
   getOrders,
   getOrder,
+  payOrder,
   initiatePaystack,
   initiateMoniepoint,
   initiateBankTransfer,

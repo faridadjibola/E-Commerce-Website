@@ -103,6 +103,11 @@ export type PaystackInitResponse = {
   authorization_url: string
 }
 
+export type OrderPaymentResponse = {
+  reference: string
+  authorization_url: string
+}
+
 export type PaymentInitResponse = {
   reference: string
   authorization_url?: string
