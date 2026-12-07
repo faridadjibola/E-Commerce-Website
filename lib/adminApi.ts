@@ -74,6 +74,7 @@ export type AdminProductSummary = {
   description?: string | null
   status: 'draft' | 'published' | 'archived'
   featured: boolean
+  rating?: number
   publishedAt?: string | null
   metaTitle?: string | null
   metaDescription?: string | null
@@ -410,6 +411,7 @@ export const adminApi = {
       description?: string
       status?: 'draft' | 'published' | 'archived'
       featured?: boolean
+      rating?: number
       metaTitle?: string
       metaDescription?: string
       categoryIds?: string[]
