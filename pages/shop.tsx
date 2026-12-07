@@ -53,6 +53,7 @@ const Shop: React.FC = () => {
     return filtered.sort((a, b) => {
       const aPrice = a.discount ?? a.price
       const bPrice = b.discount ?? b.price
+      if (sortBy === 'featured') return Number(Boolean(b.featured)) - Number(Boolean(a.featured))
       if (sortBy === 'price-asc') return aPrice - bPrice
       if (sortBy === 'price-desc') return bPrice - aPrice
       if (sortBy === 'rating') return (b.rating ?? 0) - (a.rating ?? 0)

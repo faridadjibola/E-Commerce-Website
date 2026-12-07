@@ -14,7 +14,14 @@ const ProductCard: React.FC<{ product: Product; slowImageZoom?: boolean }> = ({ 
           <SafeImage src={product.images[0]} alt={`${product.name} product photo`} width={600} height={600} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className={`h-full w-full object-cover ${imageMotionClass}`} />
         </div>
         <div className="flex flex-1 flex-col p-3 sm:p-4">
-          <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-gray-500">Featured</div>
+          <div className="mb-2 flex min-h-5 flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em]">
+            {product.featured && (
+              <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">Featured</span>
+            )}
+            <span className={`rounded-full px-2 py-1 ${product.stock > 0 ? 'bg-emerald-50 text-emerald-700' : product.allowBackorder ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
+              {product.stock > 0 ? 'In stock' : product.allowBackorder ? 'Available on backorder' : 'Out of stock'}
+            </span>
+          </div>
           <h3 className="min-h-[2.75rem] text-sm font-semibold leading-5 text-gray-900 sm:text-base">{product.name}</h3>
           <div className="mt-auto flex items-center justify-between gap-3 pt-3">
             <div className="text-base font-bold text-gray-900 sm:text-lg">

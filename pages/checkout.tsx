@@ -25,9 +25,8 @@ const Checkout: NextPage = () => {
   const router = useRouter()
   const { user, loading: authLoading } = useAuth()
   const { data: session } = useSession()
-  const { items, clearCart, subtotal } = useCart()
+  const { items, subtotal } = useCart()
 
-  const [method, setMethod] = useState<'opay' | 'moniepoint' | 'bank' | 'card'>('opay')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState(user?.email || '')
   const [phone, setPhone] = useState('')
@@ -35,7 +34,6 @@ const Checkout: NextPage = () => {
   const [city, setCity] = useState('')
   const [state, setState] = useState('')
   const [deliveryLocation, setDeliveryLocation] = useState('lagos')
-  const [bankDetails, setBankDetails] = useState<any>(null)
   const [status, setStatus] = useState<string>('')
   const [error, setError] = useState<string>('')
   const [submitting, setSubmitting] = useState(false)
@@ -94,48 +92,17 @@ const Checkout: NextPage = () => {
           state,
           country: 'Nigeria',
         },
-        payment: { method },
+        payment: { method: 'paystack' },
       }, session?.backendToken)
 
       setStatus('Processing payment...')
-
-      if (method === 'opay') {
-        const res = await api.initiateCard(total, email)
-        if (res.authorization_url) {
-          window.location.href = res.authorization_url
-          return
-        }
-      }
-
-      if (method === 'moniepoint') {
-        const res = await api.initiateMoniepoint(total, email)
-        if (res.authorization_url) {
-          window.location.href = res.authorization_url
-          return
-        }
-      }
-
-      if (method === 'card') {
-        const res = await api.initiateCard(total, email)
-        if (res.authorization_url) {
-          window.location.href = res.authorization_url
-          return
-        }
-      }
-
-      if (method === 'bank') {
-        const res = await api.initiateBankTransfer(total, email)
-        setBankDetails({ ...res, orderId: order.id })
-        setStatus('Bank transfer instructions ready. Please complete the transfer to confirm the order.')
-        return
-      }
-
-      setStatus('Payment request sent successfully.')
-      await clearCart()
-      router.push(`/account/orders/${order.id}`)
+      const callbackUrl = `${window.location.origin}/checkout/complete?orderId=${encodeURIComponent(order.id)}`
+      window.sessionStorage.setItem('checkoutOrderId', order.id)
+      const payment = await api.payOrder(order.id, callbackUrl, session.backendToken)
+      window.location.assign(payment.authorization_url)
     } catch (e) {
-      setStatus('Payment initiation failed. Please try again.')
-      setError('We could not start your payment. Check your details and try again.')
+      setStatus('')
+      setError(e instanceof Error ? e.message : 'We could not start your payment. Please try again.')
     } finally {
       setSubmitting(false)
     }
@@ -240,36 +207,10 @@ const Checkout: NextPage = () => {
 
           <section className="space-y-3">
             <div>
-              <h3 className="text-lg font-semibold text-gray-900">Payment method</h3>
+              <h3 className="text-lg font-semibold text-gray-900">Payment</h3>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {[
-                { id: 'opay', label: 'OPay' },
-                { id: 'moniepoint', label: 'Moniepoint' },
-                { id: 'bank', label: 'Bank transfer' },
-                { id: 'card', label: 'Card' },
-              ].map((option) => {
-                const isSelected = method === option.id
-                return (
-                  <label
-                    key={option.id}
-                    className={`flex cursor-pointer items-center justify-between rounded-xl border px-3 py-3 text-sm font-medium transition ${
-                      isSelected
-                        ? 'border-neutral-900 bg-neutral-900 text-white'
-                        : 'border-gray-200 bg-gray-50 text-gray-800 hover:border-gray-300 hover:bg-white'
-                    }`}
-                  >
-                    <span>{option.label}</span>
-                    <input
-                      type="radio"
-                      name="pm"
-                      checked={isSelected}
-                      onChange={() => setMethod(option.id as 'opay' | 'moniepoint' | 'bank' | 'card')}
-                      className="h-4 w-4 accent-current"
-                    />
-                  </label>
-                )
-              })}
+            <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-800">
+              Pay securely with Paystack. Your final amount is calculated by the backend from your order.
             </div>
           </section>
 
@@ -311,21 +252,8 @@ const Checkout: NextPage = () => {
             </div>
 
             <div className="rounded-xl bg-gray-50 p-3 text-sm text-gray-600">
-              Secure payment goes through your selected provider and returns you to the order page after approval.
+              Your payment will be verified by the backend. Returning here does not mark an order as paid unless verification succeeds.
             </div>
-
-            {bankDetails && (
-              <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                <h4 className="text-sm font-semibold text-gray-900">Bank transfer instructions</h4>
-                <div className="mt-2 space-y-1 text-sm text-gray-700">
-                  <div>Account name: {bankDetails.account_name}</div>
-                  <div>Account number: {bankDetails.account_number}</div>
-                  <div>Bank: {bankDetails.bank_name}</div>
-                  <div>Reference: {bankDetails.reference}</div>
-                  <div>Amount: ₦{total.toLocaleString()}</div>
-                </div>
-              </div>
-            )}
           </div>
         </aside>
       </div>

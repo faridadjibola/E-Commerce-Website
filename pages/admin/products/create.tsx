@@ -21,6 +21,7 @@ const CreateProductPage: NextPage = () => {
   const [description, setDescription] = useState('')
   const [status, setStatus] = useState<'draft' | 'published' | 'archived'>('draft')
   const [featured, setFeatured] = useState(false)
+  const [rating, setRating] = useState('4.5')
   const [metaTitle, setMetaTitle] = useState('')
   const [metaDescription, setMetaDescription] = useState('')
   const [loading, setLoading] = useState(false)
@@ -55,6 +56,11 @@ const CreateProductPage: NextPage = () => {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!backendToken) return
+    const ratingScore = Number(rating)
+    if (!Number.isFinite(ratingScore) || ratingScore < 0 || ratingScore > 5) {
+      setError('Rating must be between 0 and 5.')
+      return
+    }
     setLoading(true)
     setError('')
     setFieldErrors({})
@@ -67,6 +73,7 @@ const CreateProductPage: NextPage = () => {
           ...(description.trim() ? { description: description.trim() } : {}),
           status,
           featured,
+          rating: ratingScore,
           ...(metaTitle.trim() ? { metaTitle: metaTitle.trim() } : {}),
           ...(metaDescription.trim() ? { metaDescription: metaDescription.trim() } : {}),
         },
@@ -170,6 +177,23 @@ const CreateProductPage: NextPage = () => {
               className="h-4 w-4"
             />
           </label>
+
+          <div>
+            <label htmlFor="create-rating" className="mb-1.5 block text-sm font-medium text-gray-700">
+              Product rating (0-5)
+            </label>
+            <input
+              id="create-rating"
+              type="number"
+              min="0"
+              max="5"
+              step="0.1"
+              required
+              value={rating}
+              onChange={(e) => setRating(e.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-gray-400 focus:bg-white"
+            />
+          </div>
         </div>
 
         <div>

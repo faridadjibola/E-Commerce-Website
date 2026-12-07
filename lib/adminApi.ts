@@ -50,6 +50,23 @@ export type AdminCategory = {
   productCount?: number
 }
 
+export type AdminDeliveryFeeState = {
+  state: string
+  feeKobo: number
+}
+
+export type AdminDeliveryZone = {
+  id: string
+  name?: string
+  label?: string
+  feeKobo: number
+}
+
+export type AdminDeliveryFees = {
+  states: AdminDeliveryFeeState[]
+  zones: AdminDeliveryZone[]
+}
+
 export type AdminProductSummary = {
   id: string
   slug: string
@@ -57,6 +74,7 @@ export type AdminProductSummary = {
   description?: string | null
   status: 'draft' | 'published' | 'archived'
   featured: boolean
+  rating?: number
   publishedAt?: string | null
   metaTitle?: string | null
   metaDescription?: string | null
@@ -393,6 +411,7 @@ export const adminApi = {
       description?: string
       status?: 'draft' | 'published' | 'archived'
       featured?: boolean
+      rating?: number
       metaTitle?: string
       metaDescription?: string
       categoryIds?: string[]
@@ -573,6 +592,30 @@ export const adminApi = {
   async getCategories(token?: string): Promise<AdminCategory[]> {
     const res = await adminFetch<{ data: AdminCategory[] }>('/admin/categories', { token })
     return Array.isArray(res.data) ? res.data : []
+  },
+
+  async getDeliveryFees(token?: string): Promise<AdminDeliveryFees> {
+    const res = await adminFetch<{ data: AdminDeliveryFees }>('/admin/delivery-fees', { token })
+    return {
+      states: Array.isArray(res.data?.states) ? res.data.states : [],
+      zones: Array.isArray(res.data?.zones) ? res.data.zones : [],
+    }
+  },
+
+  async updateDeliveryFee(state: string, feeKobo: number, token?: string): Promise<void> {
+    await adminFetch(`/admin/delivery-fees/${encodeURIComponent(state)}`, {
+      method: 'PUT',
+      token,
+      body: JSON.stringify({ feeKobo }),
+    })
+  },
+
+  async updateDeliveryZoneFee(zoneId: string, feeKobo: number, token?: string): Promise<void> {
+    await adminFetch(`/admin/delivery-zones/${encodeURIComponent(zoneId)}`, {
+      method: 'PATCH',
+      token,
+      body: JSON.stringify({ feeKobo }),
+    })
   },
 
   async createCategory(

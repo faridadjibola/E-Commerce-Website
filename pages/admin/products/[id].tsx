@@ -30,6 +30,7 @@ const EditProductPage: NextPage = () => {
   const [description, setDescription] = useState('')
   const [status, setStatus] = useState<'draft' | 'published' | 'archived'>('draft')
   const [featured, setFeatured] = useState(false)
+  const [rating, setRating] = useState('4.5')
   const [metaTitle, setMetaTitle] = useState('')
   const [metaDescription, setMetaDescription] = useState('')
 
@@ -55,6 +56,7 @@ const EditProductPage: NextPage = () => {
       setDescription(prod.description || '')
       setStatus(prod.status || 'draft')
       setFeatured(Boolean(prod.featured))
+      setRating(String(prod.rating ?? 4.5))
       setMetaTitle(prod.metaTitle || '')
       setMetaDescription(prod.metaDescription || '')
       const catIds = (prod.categories || []).map((c) => c.id)
@@ -80,6 +82,11 @@ const EditProductPage: NextPage = () => {
   async function handleSaveDetails(event: FormEvent) {
     event.preventDefault()
     if (!backendToken || !product) return
+    const ratingScore = Number(rating)
+    if (!Number.isFinite(ratingScore) || ratingScore < 0 || ratingScore > 5) {
+      setError('Rating must be between 0 and 5.')
+      return
+    }
     setSaving(true)
     setError('')
     setNotice('')
@@ -95,6 +102,7 @@ const EditProductPage: NextPage = () => {
 
     if (status !== product.status) patch.status = status
     if (featured !== Boolean(product.featured)) patch.featured = featured
+    if (ratingScore !== Number(product.rating ?? 4.5)) patch.rating = ratingScore
 
     const nextMetaTitle = metaTitle.trim() || null
     if (nextMetaTitle !== (product.metaTitle || null)) patch.metaTitle = nextMetaTitle
@@ -222,6 +230,23 @@ const EditProductPage: NextPage = () => {
                   className="h-4 w-4"
                 />
               </label>
+
+              <div>
+                <label htmlFor="edit-rating" className="mb-1.5 block text-sm font-medium text-gray-700">
+                  Product rating (0-5)
+                </label>
+                <input
+                  id="edit-rating"
+                  type="number"
+                  min="0"
+                  max="5"
+                  step="0.1"
+                  required
+                  value={rating}
+                  onChange={(e) => setRating(e.target.value)}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-gray-400 focus:bg-white"
+                />
+              </div>
             </div>
 
             <div>

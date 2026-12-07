@@ -10,6 +10,7 @@ import {
   Package,
   ShieldAlert,
   ShoppingBag,
+  Truck,
   Users,
 } from 'lucide-react'
 import { useAuth } from '../AuthProvider'
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { href: '/admin/products', label: 'Products', icon: Package },
   { href: '/admin/categories', label: 'Categories', icon: FolderTree },
   { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
+  { href: '/admin/delivery-fees', label: 'Delivery fees', icon: Truck },
   { href: '/admin/customers', label: 'Customers', icon: Users },
 ]
 
