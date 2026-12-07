@@ -18,11 +18,13 @@ describe('normalizeBackendProduct', () => {
           priceKobo: 650000,
           compareAtPriceKobo: 800000,
           availableQty: 3,
+          allowBackorder: false,
           colour: 'Black',
           size: 'M',
         },
       ],
       totalAvailableQty: '3',
+      featured: true,
       publishedAt: '2025-01-01T00:00:00.000Z',
     })
 
@@ -33,6 +35,7 @@ describe('normalizeBackendProduct', () => {
     expect(product.stock).toBe(3)
     expect(product.variantId).toBe('variant-1')
     expect(product.colors).toEqual(['Black'])
+    expect(product.featured).toBe(true)
     expect(product.gender).toBe('unisex')
   })
 
@@ -49,5 +52,16 @@ describe('normalizeBackendProduct', () => {
     expect(product.category).toBe('watches')
     expect(product.images).toEqual(['https://cdn.example.com/watch.webp'])
     expect(product.stock).toBe(2)
+  })
+
+  it('exposes backend backorder availability when an active variant allows it', () => {
+    const product = normalizeBackendProduct({
+      variants: [
+        { id: 'backorder', active: true, sku: 'BACKORDER', priceKobo: 200000, availableQty: 0, allowBackorder: true },
+      ],
+    })
+
+    expect(product.stock).toBe(0)
+    expect(product.allowBackorder).toBe(true)
   })
 })

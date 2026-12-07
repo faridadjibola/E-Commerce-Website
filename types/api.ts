@@ -7,6 +7,7 @@ export type ProductVariant = {
   compareAtPriceKobo?: number | null
   active?: boolean
   availableQty?: string | number
+  allowBackorder?: boolean
 }
 
 export type Product = {
@@ -26,6 +27,8 @@ export type Product = {
   colors?: string[]
   variantId?: string
   variants?: ProductVariant[]
+  featured?: boolean
+  allowBackorder?: boolean
   publishedAt?: string
   newArrival?: boolean
 }

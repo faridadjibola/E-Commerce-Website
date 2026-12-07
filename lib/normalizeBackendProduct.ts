@@ -39,6 +39,9 @@ export function normalizeBackendProduct(raw: any): Product {
         0
       )
       : Number(raw?.stock ?? 0)
+  const allowBackorder = activeVariants.some(
+    (variant) => variant.allowBackorder === true && Number(variant.priceKobo) > 0
+  )
 
   const colors = Array.from(
     new Set(activeVariants.map((variant) => variant.colour).filter((colour): colour is string => Boolean(colour)))
@@ -76,6 +79,8 @@ export function normalizeBackendProduct(raw: any): Product {
     ...(colors.length ? { colors } : {}),
     ...(primary?.id ? { variantId: String(primary.id) } : {}),
     ...(variants.length ? { variants } : {}),
+    ...(typeof raw?.featured === 'boolean' ? { featured: raw.featured } : {}),
+    ...(allowBackorder ? { allowBackorder: true } : {}),
     ...(raw?.publishedAt ? { publishedAt: String(raw.publishedAt) } : {}),
     ...(typeof raw?.newArrival === 'boolean' ? { newArrival: raw.newArrival } : {}),
   }

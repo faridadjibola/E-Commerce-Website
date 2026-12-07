@@ -16,6 +16,8 @@ export type Product = {
   description: string
   sizes?: string[]
   colors?: string[]
+  featured?: boolean
+  allowBackorder?: boolean
   newArrival?: boolean
 }
 

@@ -29,18 +29,32 @@ const ProductPage: NextPage<Props> = ({ product, relatedProducts, catalogError, 
     </p>
   }
 
-  const canPurchase = Boolean(product.variants?.some((variant) =>
+  const matchingVariants = (product.variants || []).filter((variant) =>
     variant.active !== false &&
-    (!selectedColor || variant.colour === selectedColor) &&
-    Number(variant.priceKobo) > 0 &&
-    Number(variant.availableQty ?? product.stock) > 0
-  ))
+    (!selectedColor || variant.colour === selectedColor)
+  )
+  const selectedStock = product.variants?.length
+    ? matchingVariants.reduce(
+      (total, variant) => total + Math.max(0, Number(variant.availableQty ?? product.stock)),
+      0
+    )
+    : product.stock
+  const canBackorder = matchingVariants.some(
+    (variant) => variant.allowBackorder === true && Number(variant.priceKobo) > 0
+  )
+  const canPurchase = product.variants?.length
+    ? matchingVariants.some((variant) =>
+      Number(variant.priceKobo) > 0 &&
+      (Number(variant.availableQty ?? product.stock) > 0 || variant.allowBackorder === true)
+    )
+    : (product.stock > 0 || product.allowBackorder === true) && product.price > 0
 
   const resolveVariantId = () => {
     if (product.variants && product.variants.length > 0) {
-      const matched = selectedColor
-        ? product.variants.find((variant) => variant.active !== false && variant.colour === selectedColor)
-        : product.variants.find((variant) => variant.active !== false)
+      const matched = matchingVariants.find((variant) =>
+        (Number(variant.availableQty ?? product.stock) > 0 || variant.allowBackorder === true) &&
+        Number(variant.priceKobo) > 0
+      )
       if (matched?.id) return matched.id
     }
     return product.variantId || ''
@@ -99,8 +113,12 @@ const ProductPage: NextPage<Props> = ({ product, relatedProducts, catalogError, 
 
         <div className="rounded-[22px] border border-gray-200 bg-white p-4 shadow-sm sm:p-5 md:p-6">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-700">Featured</span>
-            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-700">{product.stock > 0 ? 'In stock' : 'Out of stock'}</span>
+            {product.featured && (
+              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-700">Featured</span>
+            )}
+            <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${selectedStock > 0 ? 'bg-emerald-50 text-emerald-700' : canBackorder || product.allowBackorder ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
+              {selectedStock > 0 ? 'In stock' : canBackorder || product.allowBackorder ? 'Available on backorder' : 'Out of stock'}
+            </span>
           </div>
 
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">{product.name}</h1>
