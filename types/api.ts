@@ -69,6 +69,9 @@ export type Order = {
   total: number
   status: string
   createdAt: string
+  paidAt?: string
+  receiptSentAt?: string
+  customerEmail?: string
   address?: {
     fullName?: string
     phone?: string
@@ -79,6 +82,7 @@ export type Order = {
   }
   payment?: {
     method?: string
+    reference?: string
   }
 }
 
@@ -97,6 +101,7 @@ export type CreateOrderRequest = {
   payment: {
     method: 'paystack' | 'opay' | 'card' | 'bank' | 'moniepoint'
   }
+  customerEmail?: string
   customerNotes?: string
   couponCode?: string
 }
