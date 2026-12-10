@@ -50,12 +50,20 @@ async function fetchJson<T>(
     headers.Authorization = `Bearer ${authToken}`
   }
 
-  const res = await fetch(`${baseUrl}${path}`, {
-    ...rest,
-    headers,
-    // Omit credentials for cross-origin Bearer APIs (Render returns Access-Control-Allow-Origin: *)
-    ...(baseUrl ? {} : { credentials: 'include' as RequestCredentials }),
-  })
+  let res: Response
+  try {
+    res = await fetch(`${baseUrl}${path}`, {
+      ...rest,
+      headers,
+      // Omit credentials for cross-origin Bearer APIs (Render returns Access-Control-Allow-Origin: *)
+      ...(baseUrl ? {} : { credentials: 'include' as RequestCredentials }),
+    })
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new ApiError('We could not reach the store service. Please check your connection and try again.', 0)
+    }
+    throw error
+  }
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}))
