@@ -1,6 +1,6 @@
 import { signIn } from 'next-auth/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getOrders, loginUser, payOrder } from '../lib/api'
+import { createOrder, getOrder, getOrders, loginUser, payOrder } from '../lib/api'
 
 vi.mock('next-auth/react', () => ({
   getSession: vi.fn(),
@@ -59,6 +59,92 @@ describe('loginUser', () => {
           headers: expect.objectContaining({ Authorization: 'Bearer backend-token' }),
         })
       )
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('sends checkout contact details and a discount code to the Render order API', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        data: {
+          id: 'order-123',
+          status: 'pending',
+          total: 12000,
+          items: [],
+        },
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    try {
+      await createOrder({
+        items: [{ productId: 'product-1', quantity: 1 }],
+        address: {
+          fullName: 'Ada Buyer',
+          phone: '+2348012345678',
+          addressLine: '12 Market Road',
+          city: 'Lagos',
+          state: 'Lagos',
+          country: 'Nigeria',
+        },
+        customerEmail: 'ada@example.com',
+        couponCode: 'WELCOME10',
+        payment: { method: 'paystack' },
+      }, 'backend-token')
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/orders$/),
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            customerName: 'Ada Buyer',
+            customerEmail: 'ada@example.com',
+            customerPhone: '+2348012345678',
+            deliveryAddress: '12 Market Road',
+            deliveryCity: 'Lagos',
+            deliveryState: 'Lagos',
+            couponCode: 'WELCOME10',
+          }),
+          headers: expect.objectContaining({ Authorization: 'Bearer backend-token' }),
+        })
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('uses the verified order response fields for the success receipt', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          id: 'order-123',
+          status: 'paid',
+          total: 12000,
+          createdAt: '2026-12-10T10:00:00.000Z',
+          paidAt: '2026-12-10T10:02:00.000Z',
+          receiptSentAt: '2026-12-10T10:02:01.000Z',
+          customerEmail: 'ada@example.com',
+          payment: { method: 'Paystack', reference: 'payment-123' },
+          items: [],
+        },
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    try {
+      await expect(getOrder('order-123', 'backend-token')).resolves.toMatchObject({
+        id: 'order-123',
+        status: 'paid',
+        paidAt: '2026-12-10T10:02:00.000Z',
+        receiptSentAt: '2026-12-10T10:02:01.000Z',
+        customerEmail: 'ada@example.com',
+        payment: { method: 'Paystack', reference: 'payment-123' },
+      })
     } finally {
       vi.unstubAllGlobals()
     }

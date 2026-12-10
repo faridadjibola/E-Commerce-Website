@@ -155,6 +155,15 @@ function normalizeOrder(raw: any): Order {
     total: toNaira(o?.total, o?.totalKobo),
     status: String(o?.status ?? 'pending'),
     createdAt: String(o?.createdAt ?? new Date().toISOString()),
+    ...(o?.paidAt || o?.payment?.paidAt
+      ? { paidAt: String(o?.paidAt || o?.payment?.paidAt) }
+      : {}),
+    ...(o?.receiptSentAt
+      ? { receiptSentAt: String(o.receiptSentAt) }
+      : {}),
+    ...(o?.customerEmail || o?.email
+      ? { customerEmail: String(o?.customerEmail || o?.email) }
+      : {}),
     address: o?.address || {
       fullName: o?.customerName,
       phone: o?.customerPhone,
@@ -163,7 +172,9 @@ function normalizeOrder(raw: any): Order {
       state: o?.deliveryState,
       country: 'Nigeria',
     },
-    payment: o?.payment || (o?.paymentMethod ? { method: o.paymentMethod } : undefined),
+    payment: o?.payment || (o?.paymentMethod
+      ? { method: o.paymentMethod, ...(o?.paymentReference ? { reference: String(o.paymentReference) } : {}) }
+      : undefined),
   }
 }
 
@@ -363,6 +374,9 @@ export async function createOrder(payload: CreateOrderRequest, token?: string): 
     method: 'POST',
     token,
     body: JSON.stringify({
+      customerName: payload.address.fullName,
+      customerEmail: payload.customerEmail,
+      customerPhone: payload.address.phone,
       deliveryAddress: payload.address.addressLine,
       deliveryCity: payload.address.city,
       deliveryState: normalizeDeliveryState(payload.address.state),
