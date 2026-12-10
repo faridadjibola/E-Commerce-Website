@@ -54,6 +54,7 @@ const Shop: React.FC = () => {
       const aPrice = a.discount ?? a.price
       const bPrice = b.discount ?? b.price
       if (sortBy === 'featured') return Number(Boolean(b.featured)) - Number(Boolean(a.featured))
+      if (sortBy === 'newest') return Date.parse(b.publishedAt || '') - Date.parse(a.publishedAt || '')
       if (sortBy === 'price-asc') return aPrice - bPrice
       if (sortBy === 'price-desc') return bPrice - aPrice
       if (sortBy === 'rating') return (b.rating ?? 0) - (a.rating ?? 0)
@@ -159,10 +160,11 @@ const Shop: React.FC = () => {
 
         <div className="min-w-0 flex-1">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-gray-600">Plain-text catalog results, sorted by your selection.</p>
+            <p className="text-sm text-gray-600">Find your next everyday essential.</p>
             <label htmlFor="sort" className="sr-only">Sort products</label>
             <select id="sort" value={sortBy} onChange={(event) => setSortBy(event.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-gray-400">
               <option value="featured">Featured</option>
+              <option value="newest">Newest</option>
               <option value="rating">Top rated</option>
               <option value="price-asc">Price: Low to High</option>
               <option value="price-desc">Price: High to Low</option>

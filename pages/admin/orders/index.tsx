@@ -2,6 +2,7 @@ import type { NextPage } from 'next'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useCallback, useEffect, useState } from 'react'
+import { Download, LoaderCircle } from 'lucide-react'
 import AdminLayout from '../../../components/admin/AdminLayout'
 import {
   AdminErrorBanner,
@@ -16,6 +17,7 @@ import {
   OrderStatus,
   PaginationMeta,
 } from '../../../lib/adminApi'
+import { serializeOrdersCsv } from '../../../lib/ordersCsv'
 
 const STATUS_TABS: { value: '' | OrderStatus; label: string }[] = [
   { value: '', label: 'All orders' },
@@ -37,6 +39,8 @@ const AdminOrdersPage: NextPage = () => {
   const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
 
   const loadOrders = useCallback(async () => {
     if (!backendToken) return
@@ -57,8 +61,74 @@ const AdminOrdersPage: NextPage = () => {
     loadOrders()
   }, [loadOrders])
 
+  async function exportOrders() {
+    if (!backendToken) {
+      setExportError('Your admin session has expired. Sign in again to export orders.')
+      return
+    }
+
+    setExporting(true)
+    setExportError('')
+    try {
+      const allOrders: AdminOrder[] = []
+      const limit = 100
+      let pageNumber = 1
+      let total = Number.POSITIVE_INFINITY
+
+      while (allOrders.length < total) {
+        const result = await adminApi.getOrders({
+          status: status || undefined,
+          page: pageNumber,
+          limit,
+        }, backendToken)
+        allOrders.push(...result.data)
+        total = result.pagination.total
+        if (
+          result.data.length === 0 ||
+          result.data.length < result.pagination.limit ||
+          allOrders.length >= total
+        ) break
+        pageNumber += 1
+      }
+
+      if (allOrders.length === 0) {
+        setExportError('There are no orders to export for this filter.')
+        return
+      }
+
+      const blob = new Blob([`\uFEFF${serializeOrdersCsv(allOrders)}`], { type: 'text/csv;charset=utf-8' })
+      const downloadUrl = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = downloadUrl
+      anchor.download = `tochiwears-orders-${status || 'all'}-${new Date().toISOString().slice(0, 10)}.csv`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0)
+    } catch (exportRequestError) {
+      setExportError(exportRequestError instanceof Error ? exportRequestError.message : 'Unable to export orders.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
-    <AdminLayout title="Orders" subtitle="Fulfilment">
+    <AdminLayout
+      title="Orders"
+      subtitle="Fulfilment"
+      actions={
+        <button
+          type="button"
+          onClick={exportOrders}
+          disabled={exporting || loading}
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-gray-950 px-4 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {exporting
+            ? <><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Preparing CSV…</>
+            : <><Download className="h-4 w-4" aria-hidden="true" /> Export orders</>}
+        </button>
+      }
+    >
       <div className="flex flex-wrap gap-1.5 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
         {STATUS_TABS.map((tab) => (
           <button
@@ -78,6 +148,8 @@ const AdminOrdersPage: NextPage = () => {
       </div>
 
       <AdminErrorBanner message={error} />
+      <AdminErrorBanner message={exportError} />
+      <p className="text-xs text-gray-500">Exports include customer contact and delivery details. Store downloaded files securely.</p>
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
         {loading ? (
           <AdminLoadingState label="Loading orders..." />

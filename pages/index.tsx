@@ -100,9 +100,13 @@ const Home: NextPage = () => {
               <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/85 sm:text-xs sm:tracking-[0.32em]">Street premium</p>
               <h1 className="mt-3 max-w-xl text-3xl font-black leading-tight sm:text-4xl md:text-6xl">City-ready essentials for everyday style.</h1>
               <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/90 sm:mt-4 sm:text-base md:text-lg">Statement accessories for the streets, the studio, and every stop between.</p>
-              <div className="mt-5 flex flex-wrap gap-2 sm:mt-6 sm:gap-3">
-                <Link href="/men" className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-white px-5 text-sm font-semibold text-black shadow-sm transition hover:bg-gray-100">Shop Men</Link>
-                <Link href="/women" className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-white/80 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/15">Shop Women</Link>
+              <div className="mt-5 flex flex-wrap items-center gap-4 sm:mt-6">
+                <Link href="/shop" className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-white px-5 text-sm font-semibold text-black shadow-sm transition hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black">Shop all accessories</Link>
+                <div className="flex items-center gap-3 text-sm font-medium text-white/90">
+                  <Link href="/men" className="underline underline-offset-4 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Men</Link>
+                  <span aria-hidden="true">·</span>
+                  <Link href="/women" className="underline underline-offset-4 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Women</Link>
+                </div>
               </div>
             </div>
           </div>

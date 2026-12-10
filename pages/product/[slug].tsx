@@ -1,11 +1,15 @@
 import { NextPage, GetServerSideProps } from 'next'
 import Image from 'next/image'
+import Link from 'next/link'
+import { useEffect } from 'react'
+import { Truck, X } from 'lucide-react'
 import api, { ApiError } from '../../lib/api'
 import { Product } from '../../types/api'
 import ProductCard from '../../components/ProductCard'
 import { useState } from 'react'
 import { useRouter } from 'next/router'
 import { useCart } from '../../components/CartProvider'
+import PageMeta from '../../components/PageMeta'
 
 type Props = {
   product: Product | null
@@ -20,8 +24,19 @@ const ProductPage: NextPage<Props> = ({ product, relatedProducts, catalogError, 
   const [error, setError] = useState<string>('')
   const [success, setSuccess] = useState<string>('')
   const [loading, setLoading] = useState(false)
+  const [activeImageIndex, setActiveImageIndex] = useState(0)
+  const [imageZoomOpen, setImageZoomOpen] = useState(false)
   const router = useRouter()
   const cart = useCart()
+
+  useEffect(() => {
+    if (!imageZoomOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setImageZoomOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [imageZoomOpen])
   
   if (!product) {
     return <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-sm text-red-700">
@@ -29,6 +44,8 @@ const ProductPage: NextPage<Props> = ({ product, relatedProducts, catalogError, 
     </p>
   }
 
+  const images = product.images.length ? product.images : ['/products/placeholder.svg']
+  const activeImage = images[Math.min(activeImageIndex, images.length - 1)]
   const matchingVariants = (product.variants || []).filter((variant) =>
     variant.active !== false &&
     (!selectedColor || variant.colour === selectedColor)
@@ -103,12 +120,35 @@ const ProductPage: NextPage<Props> = ({ product, relatedProducts, catalogError, 
   }
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 pb-20 md:pb-0">
+      <PageMeta title={product.name} description={product.description} canonicalPath={`/product/${product.slug}`} />
       <div className="grid gap-6 md:grid-cols-2 md:items-start">
         <div className="overflow-hidden rounded-[22px] border border-gray-200 bg-white shadow-sm">
-          <div className="relative aspect-[4/5] overflow-hidden bg-gray-100">
-            <Image src={product.images[0]} alt={`${product.name} product photo`} width={1200} height={1200} sizes="(max-width: 768px) 100vw, 50vw" priority className="h-full w-full object-cover" />
-          </div>
+          <button
+            type="button"
+            onClick={() => setImageZoomOpen(true)}
+            aria-label={`Enlarge image of ${product.name}`}
+            className="relative block aspect-[4/5] w-full overflow-hidden bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-900"
+          >
+            <Image src={activeImage} alt={`${product.name} product photo ${activeImageIndex + 1}`} fill sizes="(max-width: 768px) 100vw, 50vw" priority className="object-cover" />
+            <span className="absolute bottom-3 right-3 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-gray-800">Tap to enlarge</span>
+          </button>
+          {images.length > 1 && (
+            <div className="grid grid-cols-5 gap-2 p-3" role="group" aria-label="Product images">
+              {images.map((image, index) => (
+                <button
+                  key={`${image}-${index}`}
+                  type="button"
+                  onClick={() => setActiveImageIndex(index)}
+                  aria-label={`View product image ${index + 1}`}
+                  aria-pressed={activeImageIndex === index}
+                  className={`relative aspect-square overflow-hidden rounded-lg border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 ${activeImageIndex === index ? 'border-gray-950' : 'border-transparent'}`}
+                >
+                  <Image src={image} alt="" fill sizes="80px" className="object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="rounded-[22px] border border-gray-200 bg-white p-4 shadow-sm sm:p-5 md:p-6">
@@ -138,6 +178,13 @@ const ProductPage: NextPage<Props> = ({ product, relatedProducts, catalogError, 
 
           <div className="mt-3 text-sm text-gray-600">SKU: {product.sku}</div>
           <p className="mt-5 text-sm leading-7 text-gray-700 sm:text-base">{product.description}</p>
+          <div className="mt-5 flex items-start gap-3 rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
+            <Truck className="mt-0.5 h-5 w-5 shrink-0 text-gray-800" aria-hidden="true" />
+            <p>
+              Delivery across Nigeria.
+              {' '}<Link href="/shipping" className="font-medium text-gray-900 underline underline-offset-2">See delivery details</Link>
+            </p>
+          </div>
 
           {product.colors && product.colors.length > 0 && (
             <div className="mt-6">
@@ -212,6 +259,41 @@ const ProductPage: NextPage<Props> = ({ product, relatedProducts, catalogError, 
           </div>
         )}
       </div>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 p-3 pr-20 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur md:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+        <div className="mx-auto flex max-w-lg items-center gap-3">
+          <p className="min-w-0 flex-1 truncate text-sm font-bold text-gray-950">
+            ₦{(product.discount ?? product.price).toLocaleString('en-NG')}
+          </p>
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            disabled={loading || !canPurchase}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gray-950 px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loading ? 'Adding…' : canPurchase ? 'Add to bag' : 'Out of stock'}
+          </button>
+        </div>
+      </div>
+      {imageZoomOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Enlarged image of ${product.name}`}
+          onClick={() => setImageZoomOpen(false)}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setImageZoomOpen(false)}
+            className="absolute right-4 top-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <X className="h-4 w-4" aria-hidden="true" /> Close
+          </button>
+          <div className="relative h-[80vh] w-full max-w-3xl" onClick={(event) => event.stopPropagation()}>
+            <Image src={activeImage} alt={`${product.name} enlarged product photo`} fill sizes="100vw" className="object-contain" />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
