@@ -64,7 +64,7 @@ describe('loginUser', () => {
     }
   })
 
-  it('sends checkout contact details and a discount code to the Render order API', async () => {
+  it('sends the order API delivery fields, profile overrides, and a discount code', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 201,
@@ -87,7 +87,7 @@ describe('loginUser', () => {
           phone: '+2348012345678',
           addressLine: '12 Market Road',
           city: 'Lagos',
-          state: 'Lagos',
+          state: 'Ogun',
           country: 'Nigeria',
         },
         customerEmail: 'ada@example.com',
@@ -100,12 +100,13 @@ describe('loginUser', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
-            customerName: 'Ada Buyer',
+            customerFirstName: 'Ada',
+            customerLastName: 'Buyer',
             customerEmail: 'ada@example.com',
             customerPhone: '+2348012345678',
             deliveryAddress: '12 Market Road',
             deliveryCity: 'Lagos',
-            deliveryState: 'Lagos',
+            deliveryState: 'Ogun',
             couponCode: 'WELCOME10',
           }),
           headers: expect.objectContaining({ Authorization: 'Bearer backend-token' }),
@@ -155,8 +156,11 @@ describe('loginUser', () => {
       ok: true,
       status: 200,
       json: async () => ({
-        reference: 'payment-ref',
-        authorization_url: 'https://paystack.example/checkout',
+        data: {
+          paymentReference: 'payment-ref',
+          checkoutUrl: 'https://paystack.example/checkout',
+          amountKobo: 4799700,
+        },
       }),
     })
     vi.stubGlobal('fetch', fetchMock)

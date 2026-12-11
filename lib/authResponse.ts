@@ -4,6 +4,7 @@ export type BackendAuthUser = {
   role?: string | null
   firstName?: string | null
   lastName?: string | null
+  phone?: string | null
 }
 
 export type BackendLoginResponse = {
@@ -41,6 +42,7 @@ export function parseBackendLoginResponse(value: unknown): BackendLoginResponse 
       ...(typeof user.lastName === 'string' || user.lastName === null
         ? { lastName: user.lastName }
         : {}),
+      ...(typeof user.phone === 'string' || user.phone === null ? { phone: user.phone } : {}),
     },
   }
 }

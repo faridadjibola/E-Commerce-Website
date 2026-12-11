@@ -4,7 +4,15 @@ import { loginUser, logoutBackend } from '../lib/api'
 
 type AuthResult = { ok: boolean; error?: string }
 type AuthContextValue = {
-  user: { id?: string; name?: string | null; email?: string | null; role?: string } | null
+  user: {
+    id?: string
+    name?: string | null
+    email?: string | null
+    role?: string
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+  } | null
   loading: boolean
   login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthResult>
   logout: () => Promise<void>
