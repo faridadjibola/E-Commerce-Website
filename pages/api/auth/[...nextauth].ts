@@ -32,7 +32,9 @@ export default NextAuth({
           if (!login) return null
           const { token, user: data } = login
 
-          let displayName = String(data.email || email)
+          let firstName = data.firstName || ''
+          let lastName = data.lastName || ''
+          let phone = data.phone || ''
           try {
             const meRes = await fetch(`${BACKEND_BASE}/auth/me`, {
               headers: { Authorization: `Bearer ${token}` },
@@ -40,11 +42,12 @@ export default NextAuth({
             if (meRes.ok) {
               const meJson = await meRes.json().catch(() => null)
               const me = meJson?.data ?? meJson
-              const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ').trim()
-              if (fullName) displayName = fullName
+              if (typeof me?.firstName === 'string') firstName = me.firstName
+              if (typeof me?.lastName === 'string') lastName = me.lastName
+              if (typeof me?.phone === 'string') phone = me.phone
             }
           } catch {
-            // Fall back to email if /auth/me fails
+            // The login response already contains the saved profile fields.
           }
 
           const rawRole = String(data.role || 'customer').toLowerCase()
@@ -52,7 +55,10 @@ export default NextAuth({
           return {
             id: String(data.userId),
             email: String(data.email || email),
-            name: displayName,
+            name: [firstName, lastName].filter(Boolean).join(' ').trim() || String(data.email || email),
+            firstName,
+            lastName,
+            phone,
             role,
             backendToken: String(token),
           } as any

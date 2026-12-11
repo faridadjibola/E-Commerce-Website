@@ -19,11 +19,18 @@ export const isExternalBackend = () => Boolean(BASE)
 export class ApiError extends Error {
   status: number
   details?: Record<string, any>
-  constructor(message: string, status: number, details?: Record<string, any>) {
+  errors?: { field: string; message: string }[]
+  constructor(
+    message: string,
+    status: number,
+    details?: Record<string, any>,
+    errors?: { field: string; message: string }[]
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.details = details
+    this.errors = errors
   }
 }
 
@@ -74,7 +81,12 @@ async function fetchJson<T>(
       res.statusText ||
       'Request failed'
     const details = errBody?.details && typeof errBody.details === 'object' ? errBody.details : undefined
-    throw new ApiError(message, res.status, details)
+    const errors = Array.isArray(errBody?.errors)
+      ? errBody.errors.filter(
+          (item: any) => typeof item?.field === 'string' && typeof item?.message === 'string'
+        )
+      : undefined
+    throw new ApiError(message, res.status, details, errors)
   }
 
   if (res.status === 204) return undefined as T
@@ -184,14 +196,6 @@ function normalizeOrder(raw: any): Order {
       ? { method: o.paymentMethod, ...(o?.paymentReference ? { reference: String(o.paymentReference) } : {}) }
       : undefined),
   }
-}
-
-const VALID_DELIVERY_STATES = ['Lagos', 'Abuja', 'Ibadan', 'Kano', 'Others'] as const
-
-function normalizeDeliveryState(state: string): (typeof VALID_DELIVERY_STATES)[number] {
-  const trimmed = state.trim().toLowerCase()
-  const match = VALID_DELIVERY_STATES.find((s) => s.toLowerCase() === trimmed)
-  return match || 'Others'
 }
 
 function splitFullName(name: string): { firstName: string; lastName?: string } {
@@ -378,19 +382,21 @@ export async function createOrder(payload: CreateOrderRequest, token?: string): 
     return normalizeOrder(res)
   }
 
+  const { firstName, lastName } = splitFullName(payload.address.fullName)
   const res = await fetchJson<any>('/orders', {
     method: 'POST',
     token,
     body: JSON.stringify({
-      customerName: payload.address.fullName,
-      customerEmail: payload.customerEmail,
+      customerFirstName: firstName,
+      ...(lastName ? { customerLastName: lastName } : {}),
+      customerEmail: payload.customerEmail?.trim().toLowerCase(),
       customerPhone: payload.address.phone,
       deliveryAddress: payload.address.addressLine,
       deliveryCity: payload.address.city,
-      deliveryState: normalizeDeliveryState(payload.address.state),
+      deliveryState: payload.address.state.trim(),
       ...(payload.address.postalCode ? { deliveryPostalCode: payload.address.postalCode } : {}),
       ...(payload.customerNotes ? { customerNotes: payload.customerNotes } : {}),
-      ...(payload.couponCode ? { couponCode: payload.couponCode } : {}),
+      ...(payload.couponCode?.trim() ? { couponCode: payload.couponCode.trim() } : {}),
     }),
   })
   return normalizeOrder(res)
@@ -413,16 +419,18 @@ export async function payOrder(
     body: JSON.stringify({ callbackUrl }),
   })
   const payment = unwrapData<any>(res)
+  const reference = payment?.paymentReference ?? payment?.reference
+  const authorizationUrl = payment?.checkoutUrl ?? payment?.authorization_url
   if (
-    typeof payment?.reference !== 'string' ||
-    typeof payment?.authorization_url !== 'string' ||
-    !payment.authorization_url
+    typeof reference !== 'string' ||
+    typeof authorizationUrl !== 'string' ||
+    !authorizationUrl
   ) {
     throw new ApiError('The payment service returned an invalid checkout response.', 502)
   }
   return {
-    reference: payment.reference,
-    authorization_url: payment.authorization_url,
+    reference,
+    authorization_url: authorizationUrl,
   }
 }
 

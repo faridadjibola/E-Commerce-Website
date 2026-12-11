@@ -5,12 +5,26 @@ describe('parseBackendLoginResponse', () => {
   it('reads the API response with a top-level token and data user', () => {
     expect(
       parseBackendLoginResponse({
-        data: { userId: 'user-1', email: 'admin@example.com', role: 'admin' },
+        data: {
+          userId: 'user-1',
+          email: 'admin@example.com',
+          role: 'admin',
+          firstName: 'Admin',
+          lastName: 'User',
+          phone: '+2348012345678',
+        },
         token: 'access-token',
       })
     ).toEqual({
       token: 'access-token',
-      user: { userId: 'user-1', email: 'admin@example.com', role: 'admin' },
+      user: {
+        userId: 'user-1',
+        email: 'admin@example.com',
+        role: 'admin',
+        firstName: 'Admin',
+        lastName: 'User',
+        phone: '+2348012345678',
+      },
     })
   })
 

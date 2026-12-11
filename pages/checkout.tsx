@@ -5,7 +5,7 @@ import { useRouter } from 'next/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { LockKeyhole, LoaderCircle, ShieldCheck } from 'lucide-react'
-import api from '../lib/api'
+import api, { ApiError } from '../lib/api'
 import type { Order } from '../types/api'
 import { useCart } from '../components/CartProvider'
 import { useAuth } from '../components/AuthProvider'
@@ -60,6 +60,15 @@ const Checkout: NextPage = () => {
   }, [user?.email, email])
 
   useEffect(() => {
+    const profileName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim()
+    if (profileName && !fullName) setFullName(profileName)
+  }, [user?.firstName, user?.lastName, fullName])
+
+  useEffect(() => {
+    if (user?.phone && !phone) setPhone(user.phone)
+  }, [user?.phone, phone])
+
+  useEffect(() => {
     if (authLoading) return
     if (!user || !session?.backendToken) {
       router.replace(`/auth/signin?callbackUrl=${encodeURIComponent(router.asPath)}`)
@@ -83,7 +92,11 @@ const Checkout: NextPage = () => {
     const nextErrors: CheckoutErrors = {}
     if (fullName.trim().length < 2) nextErrors.fullName = 'Enter your full name.'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = 'Enter a valid email address.'
-    if (!/^\+?[0-9()\-\s]{7,20}$/.test(phone.trim())) nextErrors.phone = 'Enter a valid phone number.'
+    const normalizedPhone = phone.trim().replace(/[\s()-]/g, '')
+    if (!normalizedPhone) nextErrors.phone = 'Phone is required.'
+    else if (!/^(\+?234|0)[789][01]\d{8}$/.test(normalizedPhone)) {
+      nextErrors.phone = 'Enter a valid Nigerian phone number.'
+    }
     if (addressLine.trim().length < 5) nextErrors.addressLine = 'Enter your street address.'
     if (city.trim().length < 2) nextErrors.city = 'Enter your city.'
     if (state.trim().length < 2) nextErrors.state = 'Enter your state.'
@@ -152,6 +165,27 @@ const Checkout: NextPage = () => {
       window.location.assign(payment.authorization_url)
     } catch (requestError) {
       setStatus('')
+      if (requestError instanceof ApiError && requestError.errors?.length) {
+        const fieldMap: Record<string, CheckoutField> = {
+          customerEmail: 'email',
+          customerPhone: 'phone',
+          customerFirstName: 'fullName',
+          customerLastName: 'fullName',
+          deliveryAddress: 'addressLine',
+          deliveryCity: 'city',
+          deliveryState: 'state',
+        }
+        const nextErrors: CheckoutErrors = {}
+        for (const fieldError of requestError.errors) {
+          const checkoutField = fieldMap[fieldError.field]
+          if (checkoutField && !nextErrors[checkoutField]) {
+            nextErrors[checkoutField] = fieldError.message
+          }
+        }
+        setErrors(nextErrors)
+        setError(requestError.errors.map(({ field, message }) => `${field}: ${message}`).join(' '))
+        return
+      }
       setError(
         typeof window !== 'undefined' && !window.navigator.onLine
           ? 'You appear to be offline. Check your connection and try again.'
@@ -218,6 +252,7 @@ const Checkout: NextPage = () => {
                         onChange={(event) => {
                           field.set(event.target.value)
                           setErrors((current) => ({ ...current, [field.name]: undefined }))
+                          setError('')
                         }}
                         aria-invalid={Boolean(fieldError)}
                         aria-describedby={fieldError ? `${inputId}-error` : undefined}

@@ -15,4 +15,25 @@ describe('API network errors', () => {
       message: 'We could not reach the store service. Please check your connection and try again.',
     } satisfies Partial<ApiError>)
   })
+
+  it('preserves field validation errors returned by the backend', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        statusText: 'Bad Request',
+        json: async () => ({
+          message: 'Validation failed',
+          errors: [{ field: 'customerPhone', message: 'Phone is required' }],
+        }),
+      })
+    )
+
+    await expect(getProducts()).rejects.toMatchObject({
+      name: 'ApiError',
+      message: 'Validation failed',
+      errors: [{ field: 'customerPhone', message: 'Phone is required' }],
+    } satisfies Partial<ApiError>)
+  })
 })
