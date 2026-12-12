@@ -13,6 +13,7 @@ import {
   OrderStatus,
 } from '../../../lib/adminApi'
 import { ApiError } from '../../../lib/api'
+import { NIGERIAN_STATES } from '../../../lib/nigerianStates'
 
 const OrderDetailPage: NextPage = () => {
   const router = useRouter()
@@ -22,8 +23,17 @@ const OrderDetailPage: NextPage = () => {
   const [order, setOrder] = useState<AdminOrder | null>(null)
   const [trackingNumber, setTrackingNumber] = useState('')
   const [adminNotes, setAdminNotes] = useState('')
+  const [addressDraft, setAddressDraft] = useState({
+    deliveryAddress: '',
+    deliveryCity: '',
+    deliveryState: 'Lagos',
+    deliveryPostalCode: '',
+  })
   const [loading, setLoading] = useState(true)
   const [savingStatus, setSavingStatus] = useState<OrderStatus | null>(null)
+  const [editingAddress, setEditingAddress] = useState(false)
+  const [savingAddress, setSavingAddress] = useState(false)
+  const [addressSavedMessage, setAddressSavedMessage] = useState('')
   const [error, setError] = useState('')
   const [stockConflict, setStockConflict] = useState<unknown>(null)
 
@@ -36,12 +46,46 @@ const OrderDetailPage: NextPage = () => {
       setOrder(result)
       setTrackingNumber(result.trackingNumber || '')
       setAdminNotes(result.adminNotes || '')
+      setAddressDraft({
+        deliveryAddress: result.deliveryAddress || '',
+        deliveryCity: result.deliveryCity || '',
+        deliveryState: result.deliveryState || 'Lagos',
+        deliveryPostalCode: result.deliveryPostalCode || '',
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load order.')
     } finally {
       setLoading(false)
     }
   }, [backendToken, id])
+
+  async function saveDeliveryAddress() {
+    if (!backendToken || !order) return
+    setSavingAddress(true)
+    setError('')
+    setAddressSavedMessage('')
+    try {
+      const updated = await adminApi.updateOrderDeliveryAddress(order.id, {
+        deliveryAddress: addressDraft.deliveryAddress.trim(),
+        deliveryCity: addressDraft.deliveryCity.trim(),
+        deliveryState: addressDraft.deliveryState,
+        deliveryPostalCode: addressDraft.deliveryPostalCode.trim() || null,
+      }, backendToken)
+      setOrder(updated)
+      setAddressDraft({
+        deliveryAddress: updated.deliveryAddress || '',
+        deliveryCity: updated.deliveryCity || '',
+        deliveryState: updated.deliveryState || 'Lagos',
+        deliveryPostalCode: updated.deliveryPostalCode || '',
+      })
+      setEditingAddress(false)
+      setAddressSavedMessage('Delivery address saved. The recorded delivery fee and order total are unchanged.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update delivery address.')
+    } finally {
+      setSavingAddress(false)
+    }
+  }
 
   useEffect(() => {
     loadOrder()
@@ -125,13 +169,100 @@ const OrderDetailPage: NextPage = () => {
 
             <div className="space-y-5">
               <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                <h2 className="text-base font-semibold text-gray-900">Customer & delivery</h2>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-base font-semibold text-gray-900">Customer & delivery</h2>
+                  {!editingAddress && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddressSavedMessage('')
+                        setError('')
+                        setEditingAddress(true)
+                      }}
+                      className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      Edit address
+                    </button>
+                  )}
+                </div>
                 <p className="mt-3 font-medium text-gray-900">{[order.customerFirstName, order.customerLastName].filter(Boolean).join(' ') || 'Customer'}</p>
                 <p className="text-sm text-gray-600">{order.customerEmail || 'No email'}</p>
                 {order.customerPhone && <p className="text-sm text-gray-600">{order.customerPhone}</p>}
-                <address className="mt-4 whitespace-pre-line border-t border-gray-100 pt-4 text-sm not-italic leading-6 text-gray-700">
-                  {[order.deliveryAddress, order.deliveryCity, order.deliveryState, order.deliveryPostalCode].filter(Boolean).join(', ') || 'No delivery address provided'}
-                </address>
+                {addressSavedMessage && <p role="status" className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{addressSavedMessage}</p>}
+                {editingAddress ? (
+                  <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
+                    <p className="text-xs text-gray-500">Address changes do not recalculate this order&apos;s recorded delivery fee or total.</p>
+                    <div>
+                      <label htmlFor="delivery-address" className="mb-1 block text-sm font-medium text-gray-700">Street address</label>
+                      <textarea
+                        id="delivery-address"
+                        rows={2}
+                        value={addressDraft.deliveryAddress}
+                        onChange={(event) => setAddressDraft((current) => ({ ...current, deliveryAddress: event.target.value }))}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="delivery-city" className="mb-1 block text-sm font-medium text-gray-700">City</label>
+                      <input
+                        id="delivery-city"
+                        value={addressDraft.deliveryCity}
+                        onChange={(event) => setAddressDraft((current) => ({ ...current, deliveryCity: event.target.value }))}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="delivery-state" className="mb-1 block text-sm font-medium text-gray-700">State</label>
+                      <select
+                        id="delivery-state"
+                        value={addressDraft.deliveryState}
+                        onChange={(event) => setAddressDraft((current) => ({ ...current, deliveryState: event.target.value }))}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      >
+                        {NIGERIAN_STATES.map((state) => <option key={state} value={state}>{state}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="delivery-postal-code" className="mb-1 block text-sm font-medium text-gray-700">Postal code (optional)</label>
+                      <input
+                        id="delivery-postal-code"
+                        value={addressDraft.deliveryPostalCode}
+                        onChange={(event) => setAddressDraft((current) => ({ ...current, deliveryPostalCode: event.target.value }))}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddressDraft({
+                            deliveryAddress: order.deliveryAddress || '',
+                            deliveryCity: order.deliveryCity || '',
+                            deliveryState: order.deliveryState || 'Lagos',
+                            deliveryPostalCode: order.deliveryPostalCode || '',
+                          })
+                          setEditingAddress(false)
+                        }}
+                        disabled={savingAddress}
+                        className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={saveDeliveryAddress}
+                        disabled={savingAddress}
+                        className="rounded-lg bg-black px-3 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {savingAddress ? 'Saving...' : 'Save address'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <address className="mt-4 whitespace-pre-line border-t border-gray-100 pt-4 text-sm not-italic leading-6 text-gray-700">
+                    {[order.deliveryAddress, order.deliveryCity, order.deliveryState, order.deliveryPostalCode].filter(Boolean).join(', ') || 'No delivery address provided'}
+                  </address>
+                )}
                 {order.trackingNumber && <p className="mt-3 text-sm text-gray-700">Tracking: <span className="font-medium">{order.trackingNumber}</span></p>}
               </section>
 

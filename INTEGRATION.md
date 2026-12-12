@@ -27,6 +27,7 @@ Admin delivery fees
 - PUT `/admin/delivery-fees/{state}` with `{ feeKobo }` -> updates one state's fee; the backend regroups zones.
 - PATCH `/admin/delivery-zones/{id}` with `{ feeKobo }` -> updates the fee for a whole zone.
 - The admin screen accepts fees in naira and converts to kobo before saving.
+- PATCH `/admin/orders/{id}/delivery-address` with the delivery address, city, state, and optional postal code -> updates the saved destination without changing the order's recorded delivery fee or total.
 
 - Payment: POST `/orders/{id}/pay` with `{ callbackUrl }` -> returns `{ reference, authorization_url }`. The frontend redirects to Paystack and supplies `/checkout/complete?orderId={id}` as the return URL.
 - Completion: `/checkout/complete` loads the authenticated order and displays its backend-reported status. A return from Paystack alone is not treated as payment confirmation; the order status must be updated by backend verification/webhook.
