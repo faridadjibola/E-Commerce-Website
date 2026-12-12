@@ -684,6 +684,23 @@ export const adminApi = {
     return res.data
   },
 
+  async updateOrderDeliveryAddress(
+    id: string,
+    payload: {
+      deliveryAddress: string
+      deliveryCity: string
+      deliveryState: string
+      deliveryPostalCode: string | null
+    },
+    token?: string
+  ): Promise<AdminOrder> {
+    const res = await adminFetch<{ data: AdminOrder }>(
+      `/admin/orders/${encodeURIComponent(id)}/delivery-address`,
+      { method: 'PATCH', token, body: JSON.stringify(payload) }
+    )
+    return res.data
+  },
+
   async getCustomers(
     params: { search?: string; page?: number; limit?: number } = {},
     token?: string
