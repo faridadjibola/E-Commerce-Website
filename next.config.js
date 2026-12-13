@@ -10,16 +10,6 @@ const nextConfig = {
       { protocol: 'http', hostname: '**' },
     ],
   },
-  async redirects() {
-    return [
-      {
-        source: '/:path*',
-        has: [{ type: 'host', value: 'www.tochiwears.com' }],
-        destination: 'https://tochiwears.com/:path*',
-        permanent: true,
-      },
-    ]
-  },
 }
 
 module.exports = nextConfig
