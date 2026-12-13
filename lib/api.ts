@@ -311,7 +311,7 @@ export async function resetPassword(token: string, newPassword: string): Promise
 
 export async function logoutBackend(token?: string): Promise<void> {
   if (!BASE) return
-  await fetchJson<any>('/auth/logout', { method: 'POST', token }).catch(() => undefined)
+  await fetchJson<any>('/auth/logout', { method: 'POST', token, keepalive: true }).catch(() => undefined)
 }
 
 // Cart

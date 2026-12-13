@@ -131,7 +131,7 @@ const Header = () => {
               <Link role="menuitem" href="/account" onClick={() => setAccountOpen(false)} className="flex min-h-10 items-center rounded-md px-3 text-sm text-gray-800 hover:bg-gray-50">Profile</Link>
               <Link role="menuitem" href="/account/orders" onClick={() => setAccountOpen(false)} className="flex min-h-10 items-center rounded-md px-3 text-sm text-gray-800 hover:bg-gray-50">My Orders</Link>
               {isAdmin && <Link role="menuitem" href="/admin" onClick={() => setAccountOpen(false)} className="flex min-h-10 items-center rounded-md px-3 text-sm text-gray-800 hover:bg-gray-50">Admin</Link>}
-              <button role="menuitem" type="button" onClick={() => auth.logout()} className="flex min-h-10 w-full items-center whitespace-nowrap rounded-md px-3 text-left text-sm text-gray-800 hover:bg-gray-50">Logout</button>
+              <button role="menuitem" type="button" onClick={() => { setAccountOpen(false); void auth.logout() }} className="flex min-h-10 w-full items-center whitespace-nowrap rounded-md px-3 text-left text-sm text-gray-800 hover:bg-gray-50">Logout</button>
             </div>}
           </div>}
 

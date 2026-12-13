@@ -28,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
-    await logoutBackend((session as any)?.backendToken)
+    void logoutBackend((session as any)?.backendToken)
     await signOut({ callbackUrl: '/' })
   }
 

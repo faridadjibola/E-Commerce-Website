@@ -69,10 +69,6 @@ const ProductCard: React.FC<{ product: Product; slowImageZoom?: boolean }> = ({ 
             {typeof product.discount === 'number' && product.discount < product.price && (
               <span className="text-xs text-gray-500 line-through">₦{product.price.toLocaleString()}</span>
             )}
-            <div className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-700">
-              <span aria-hidden="true">★</span>
-              <span>{product.rating ?? 0}</span>
-            </div>
           </div>
         </div>
       </Link>

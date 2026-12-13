@@ -1,6 +1,6 @@
 import { signIn } from 'next-auth/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { addToCart, createOrder, getOrder, getOrders, loginUser, payOrder } from '../lib/api'
+import { addToCart, createOrder, getOrder, getOrders, loginUser, logoutBackend, payOrder } from '../lib/api'
 
 vi.mock('next-auth/react', () => ({
   getSession: vi.fn(),
@@ -93,6 +93,28 @@ describe('loginUser', () => {
       ok: false,
       error: 'CredentialsSignin',
     })
+  })
+
+  it('sends backend logout as a keepalive request', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    try {
+      await logoutBackend('backend-token')
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/auth\/logout$/),
+        expect.objectContaining({
+          method: 'POST',
+          keepalive: true,
+          headers: expect.objectContaining({ Authorization: 'Bearer backend-token' }),
+        })
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('sends the backend token on authenticated order requests', async () => {
