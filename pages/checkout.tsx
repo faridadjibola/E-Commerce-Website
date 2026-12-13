@@ -50,6 +50,7 @@ const Checkout: NextPage = () => {
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [paymentStep, setPaymentStep] = useState<'order' | 'payment'>('order')
   const submitLock = useRef(false)
 
   const selectedDelivery = DELIVERY_OPTIONS.find((option) => option.id === deliveryLocation) || DELIVERY_OPTIONS[0]
@@ -123,6 +124,8 @@ const Checkout: NextPage = () => {
     }
 
     submitLock.current = true
+    setPaymentStep('order')
+    setStatus('Preparing your order securely…')
     setSubmitting(true)
     try {
       const callbackUrl = `${window.location.origin}/checkout/complete`
@@ -161,6 +164,7 @@ const Checkout: NextPage = () => {
         window.sessionStorage.setItem('checkoutOrderId', order.id)
       }
 
+      setPaymentStep('payment')
       setStatus(`Your order total is ${formatNaira(order.total)}. Connecting securely to Paystack…`)
       const payment = await api.payOrder(order.id, `${callbackUrl}?orderId=${encodeURIComponent(order.id)}`, session.backendToken)
       window.location.assign(payment.authorization_url)
@@ -311,7 +315,7 @@ const Checkout: NextPage = () => {
               className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-gray-950 px-5 text-base font-semibold text-white transition hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting
-                ? <><LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> Connecting to Paystack…</>
+                ? <><LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> {paymentStep === 'payment' ? 'Connecting to Paystack…' : 'Preparing your order…'}</>
                 : `Pay ${formatNaira(estimatedTotal)}`}
             </button>
             <p className="text-center text-xs text-gray-500">The final amount, including any valid discount, is confirmed before payment.</p>

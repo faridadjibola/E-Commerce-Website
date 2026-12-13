@@ -92,6 +92,33 @@ describe('admin backend proxy', () => {
     expect(res.statusCode).toBe(200)
   })
 
+  it('allows only the checkout order and payment endpoints', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { authorization_url: 'https://paystack.example/checkout' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const res = createResponse()
+
+    await handler(
+      {
+        method: 'POST',
+        query: { path: ['orders', 'order-123', 'pay'] },
+        headers: { authorization: 'Bearer customer-token' },
+        body: JSON.stringify({ callbackUrl: 'https://www.tochiwears.com/checkout/complete' }),
+      } as unknown as NextApiRequest,
+      res
+    )
+
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url.toString()).toMatch(/\/orders\/order-123\/pay$/)
+    expect(options.method).toBe('POST')
+    expect(options.headers.Authorization).toBe('Bearer customer-token')
+    expect(res.statusCode).toBe(200)
+  })
+
   it('does not proxy paths outside the admin API and current-user check', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

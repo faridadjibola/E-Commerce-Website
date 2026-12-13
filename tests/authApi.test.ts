@@ -148,7 +148,7 @@ describe('loginUser', () => {
       }, 'backend-token')
 
       expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringMatching(/\/orders$/),
+        '/api/backend/orders',
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
@@ -198,6 +198,12 @@ describe('loginUser', () => {
         customerEmail: 'ada@example.com',
         payment: { method: 'Paystack', reference: 'payment-123' },
       })
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/backend/orders/order-123',
+        expect.objectContaining({
+          headers: expect.objectContaining({ Authorization: 'Bearer backend-token' }),
+        })
+      )
     } finally {
       vi.unstubAllGlobals()
     }
@@ -225,7 +231,7 @@ describe('loginUser', () => {
         authorization_url: 'https://paystack.example/checkout',
       })
       expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringMatching(/\/orders\/order%2F123\/pay$/),
+        '/api/backend/orders/order%2F123/pay',
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({ callbackUrl: 'https://store.example/checkout/complete?orderId=order%2F123' }),
