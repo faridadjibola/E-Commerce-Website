@@ -1,6 +1,6 @@
 import { signIn } from 'next-auth/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createOrder, getOrder, getOrders, loginUser, payOrder } from '../lib/api'
+import { addToCart, createOrder, getOrder, getOrders, loginUser, payOrder } from '../lib/api'
 
 vi.mock('next-auth/react', () => ({
   getSession: vi.fn(),
@@ -26,6 +26,58 @@ describe('loginUser', () => {
       email: 'user@example.com',
       password: 'password',
       rememberMe: 'true',
+    })
+  })
+
+  describe('cart API', () => {
+    it('adds an item through the same-origin backend proxy and reloads the cart', async () => {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 201,
+          json: async () => ({ data: { id: 'cart-item-1' } }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [{
+              id: 'cart-item-1',
+              productId: 'product-1',
+              variantId: 'variant-1',
+              quantity: 1,
+              unitPriceKobo: 129900,
+            }],
+          }),
+        })
+      vi.stubGlobal('fetch', fetchMock)
+
+      try {
+        await expect(
+          addToCart({ productId: 'product-1', variantId: 'variant-1', quantity: 1 }, 'backend-token')
+        ).resolves.toMatchObject([
+          { id: 'cart-item-1', productId: 'product-1', variantId: 'variant-1', quantity: 1, price: 1299 },
+        ])
+
+        expect(fetchMock).toHaveBeenNthCalledWith(
+          1,
+          '/api/backend/cart',
+          expect.objectContaining({
+            method: 'POST',
+            body: JSON.stringify({ variantId: 'variant-1', quantity: 1 }),
+            headers: expect.objectContaining({ Authorization: 'Bearer backend-token' }),
+          })
+        )
+        expect(fetchMock).toHaveBeenNthCalledWith(
+          2,
+          '/api/backend/cart',
+          expect.objectContaining({
+            headers: expect.objectContaining({ Authorization: 'Bearer backend-token' }),
+          })
+        )
+      } finally {
+        vi.unstubAllGlobals()
+      }
     })
   })
 

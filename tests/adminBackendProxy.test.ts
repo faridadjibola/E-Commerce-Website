@@ -61,6 +61,37 @@ describe('admin backend proxy', () => {
     expect(JSON.parse(res.body)).toEqual({ data: { totalOrders: 3 } })
   })
 
+  it('forwards authenticated cart requests to the backend', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const res = createResponse()
+
+    await handler(
+      {
+        method: 'POST',
+        query: { path: ['cart'] },
+        headers: {
+          authorization: 'Bearer customer-token',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ variantId: 'variant-1', quantity: 1 }),
+      } as unknown as NextApiRequest,
+      res
+    )
+
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url.toString()).toMatch(/\/cart$/)
+    expect(options.method).toBe('POST')
+    expect(options.headers.Authorization).toBe('Bearer customer-token')
+    expect(options.body).toBe(JSON.stringify({ variantId: 'variant-1', quantity: 1 }))
+    expect(res.statusCode).toBe(200)
+  })
+
   it('does not proxy paths outside the admin API and current-user check', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

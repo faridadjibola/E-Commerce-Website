@@ -44,10 +44,10 @@ async function resolveAuthToken(explicitToken?: string): Promise<string | undefi
 
 async function fetchJson<T>(
   path: string,
-  opts: RequestInit & { token?: string; sameOrigin?: boolean } = {}
+  opts: RequestInit & { token?: string; sameOrigin?: boolean; backendProxy?: boolean } = {}
 ): Promise<T> {
-  const { token, sameOrigin, headers: customHeaders, ...rest } = opts
-  const baseUrl = sameOrigin ? '' : BASE
+  const { token, sameOrigin, backendProxy, headers: customHeaders, ...rest } = opts
+  const baseUrl = sameOrigin || backendProxy ? '' : BASE
   const authToken = sameOrigin ? undefined : await resolveAuthToken(token)
 
   const headers: Record<string, string> = {
@@ -60,7 +60,8 @@ async function fetchJson<T>(
 
   let res: Response
   try {
-    res = await fetch(`${baseUrl}${path}`, {
+    const url = backendProxy ? `/api/backend${path}` : `${baseUrl}${path}`
+    res = await fetch(url, {
       ...rest,
       headers,
       // Omit credentials for cross-origin Bearer APIs (Render returns Access-Control-Allow-Origin: *)
@@ -301,7 +302,7 @@ export async function logoutBackend(token?: string): Promise<void> {
 // Cart
 export async function getCart(token?: string): Promise<CartItem[]> {
   const path = BASE ? '/cart' : '/api/cart'
-  const res = await fetchJson<any>(path, { token })
+  const res = await fetchJson<any>(path, { token, backendProxy: Boolean(BASE) })
   return normalizeCartItems(res)
 }
 
@@ -321,6 +322,7 @@ export async function addToCart(
   await fetchJson<any>('/cart', {
     method: 'POST',
     token,
+    backendProxy: true,
     body: JSON.stringify({ variantId, quantity: item.quantity }),
   })
   return getCart(token)
@@ -339,6 +341,7 @@ export async function updateCartItem(
   await fetchJson<any>(`/cart/${encodeURIComponent(itemId)}`, {
     method: 'PATCH',
     token,
+    backendProxy: true,
     body: JSON.stringify({ quantity }),
   })
   return getCart(token)
@@ -356,6 +359,7 @@ export async function removeFromCart(itemIdOrProductId: string, token?: string):
   await fetchJson<any>(`/cart/${encodeURIComponent(itemIdOrProductId)}`, {
     method: 'DELETE',
     token,
+    backendProxy: true,
   })
   return getCart(token)
 }
@@ -369,7 +373,7 @@ export async function clearCart(token?: string): Promise<CartItem[]> {
     return []
   }
 
-  await fetchJson<any>('/cart', { method: 'DELETE', token })
+  await fetchJson<any>('/cart', { method: 'DELETE', token, backendProxy: true })
   return []
 }
 
