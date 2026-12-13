@@ -12,21 +12,6 @@ import { useAuth } from '../components/AuthProvider'
 import SafeImage from '../components/SafeImage'
 import PageMeta from '../components/PageMeta'
 
-const DELIVERY_OPTIONS = [
-  { id: 'lagos', name: 'Lagos', price: 2000 },
-  { id: 'abuja', name: 'Abuja', price: 3000 },
-  { id: 'portharcourt', name: 'Port Harcourt', price: 3500 },
-  { id: 'calabar', name: 'Calabar', price: 4000 },
-  { id: 'kano', name: 'Kano', price: 4500 },
-  { id: 'ibadan', name: 'Ibadan', price: 2500 },
-  { id: 'benin', name: 'Benin City', price: 3000 },
-  { id: 'enugu', name: 'Enugu', price: 3500 },
-  { id: 'owerri', name: 'Owerri', price: 3000 },
-  { id: 'warri', name: 'Warri', price: 3500 },
-  { id: 'makurdi', name: 'Makurdi', price: 3500 },
-  { id: 'ilorin', name: 'Ilorin', price: 3000 },
-]
-
 type CheckoutField = 'fullName' | 'email' | 'phone' | 'addressLine' | 'city' | 'state' | 'couponCode'
 type CheckoutErrors = Partial<Record<CheckoutField, string>>
 
@@ -44,7 +29,6 @@ const Checkout: NextPage = () => {
   const [addressLine, setAddressLine] = useState('')
   const [city, setCity] = useState('')
   const [state, setState] = useState('')
-  const [deliveryLocation, setDeliveryLocation] = useState('lagos')
   const [couponCode, setCouponCode] = useState('')
   const [errors, setErrors] = useState<CheckoutErrors>({})
   const [error, setError] = useState('')
@@ -66,14 +50,11 @@ const Checkout: NextPage = () => {
     couponCode: null,
   })
 
-  const selectedDelivery = DELIVERY_OPTIONS.find((option) => option.id === deliveryLocation) || DELIVERY_OPTIONS[0]
-  const deliveryFee = subtotal > 0 ? selectedDelivery.price : 0
   const displayedSubtotal = checkoutOrder?.subtotal ?? subtotal
-  const displayedDelivery = checkoutOrder?.deliveryFee ?? deliveryFee
   const displayedDiscount = checkoutOrder
     ? Math.max(0, checkoutOrder.subtotal + checkoutOrder.deliveryFee - checkoutOrder.total)
     : undefined
-  const estimatedTotal = checkoutOrder?.total ?? subtotal + deliveryFee
+  const estimatedTotal = checkoutOrder?.total
 
   function invalidateSavedOrder() {
     setCheckoutOrder(null)
@@ -196,16 +177,16 @@ const Checkout: NextPage = () => {
       <dl className="space-y-3 border-t border-gray-200 pt-4 text-sm">
         <div className="flex justify-between gap-4 text-gray-600"><dt>Subtotal</dt><dd>{formatNaira(displayedSubtotal)}</dd></div>
         <div className="flex justify-between gap-4 text-gray-600">
-          <dt>{checkoutOrder ? 'Shipping' : `Estimated shipping · ${selectedDelivery.name}`}</dt>
-          <dd>{formatNaira(displayedDelivery)}</dd>
+          <dt>Shipping</dt>
+          <dd>{checkoutOrder ? formatNaira(checkoutOrder.deliveryFee) : 'Calculated from your state'}</dd>
         </div>
         <div className="flex justify-between gap-4 text-gray-600">
           <dt>Discount</dt>
           <dd>{displayedDiscount !== undefined ? formatNaira(displayedDiscount) : couponCode.trim() ? 'Checked when order is prepared' : formatNaira(0)}</dd>
         </div>
         <div className="flex justify-between gap-4 border-t border-gray-100 pt-3 text-base font-bold text-gray-950">
-          <dt>{checkoutOrder ? 'Order total' : 'Estimated total'}</dt>
-          <dd>{formatNaira(estimatedTotal)}</dd>
+          <dt>Total</dt>
+          <dd>{estimatedTotal !== undefined ? formatNaira(estimatedTotal) : 'Confirmed when you review your order'}</dd>
         </div>
       </dl>
     )
@@ -254,6 +235,7 @@ const Checkout: NextPage = () => {
     try {
       const callbackUrl = `${window.location.origin}/checkout/complete`
       const savedOrderId = window.sessionStorage.getItem('checkoutOrderId')
+      const alreadyReviewedOrder = Boolean(savedOrderId && checkoutOrder?.id === savedOrderId)
       let order: Order
 
       if (savedOrderId) {
@@ -263,8 +245,12 @@ const Checkout: NextPage = () => {
           await router.replace(`/checkout/complete?orderId=${encodeURIComponent(order.id)}`)
           return
         }
+        if (!alreadyReviewedOrder) {
+          setStatus(`Current shipping for ${order.address?.state || state.trim()} is ${formatNaira(order.deliveryFee)}. Review the confirmed order total of ${formatNaira(order.total)}, then select Pay to continue.`)
+          return
+        }
       } else {
-        order = await api.createOrder(
+        const createdOrder = await api.createOrder(
           {
             userId: user?.id || user?.email || 'customer',
             items: items.map((item) => ({
@@ -286,8 +272,11 @@ const Checkout: NextPage = () => {
           },
           session.backendToken
         )
-        window.sessionStorage.setItem('checkoutOrderId', order.id)
+        window.sessionStorage.setItem('checkoutOrderId', createdOrder.id)
+        order = await api.getOrder(createdOrder.id, session.backendToken)
         setCheckoutOrder(order)
+        setStatus(`Current shipping for ${order.address?.state || state.trim()} is ${formatNaira(order.deliveryFee)}. Review the confirmed order total of ${formatNaira(order.total)}, then select Pay to continue.`)
+        return
       }
 
       setPaymentStep('payment')
@@ -379,7 +368,7 @@ const Checkout: NextPage = () => {
             <details open={summaryOpen} onToggle={(event) => setSummaryOpen(event.currentTarget.open)} className="rounded-xl border border-gray-200 lg:hidden">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold text-gray-900">
                 <span>Order summary · {items.length} {items.length === 1 ? 'item' : 'items'}</span>
-                <span>{formatNaira(estimatedTotal)}</span>
+                <span>{estimatedTotal !== undefined ? formatNaira(estimatedTotal) : 'Review total'}</span>
               </summary>
               <div className="space-y-4 border-t border-gray-200 p-4">
                 {renderOrderItems()}
@@ -427,15 +416,6 @@ const Checkout: NextPage = () => {
               </div>
             </section>
 
-            <section aria-labelledby="location-heading" className="border-t border-gray-100 pt-5">
-              <h2 id="location-heading" className="text-lg font-semibold text-gray-950">Delivery area</h2>
-              <label htmlFor="delivery-location" className="mt-3 block text-sm font-medium text-gray-800">Choose the closest delivery area</label>
-              <select id="delivery-location" value={deliveryLocation} onChange={(event) => { invalidateSavedOrder(); setDeliveryLocation(event.target.value) }} className="mt-1.5 min-h-12 w-full rounded-xl border border-gray-300 bg-white px-3 text-base text-gray-950 outline-none focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10 sm:max-w-sm">
-                {DELIVERY_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.name} · {formatNaira(option.price)}</option>)}
-              </select>
-              <p className="mt-2 text-xs text-gray-500">Delivery window: estimated 3–7 business days. Shipping is an estimate until the backend confirms your order.</p>
-            </section>
-
             <section aria-labelledby="discount-heading" className="border-t border-gray-100 pt-5">
               <h2 id="discount-heading" className="text-lg font-semibold text-gray-950">Discount code</h2>
               <label htmlFor="coupon-code" className="mt-3 block text-sm font-medium text-gray-800">Code (optional)</label>
@@ -456,7 +436,6 @@ const Checkout: NextPage = () => {
                 className={`mt-1.5 min-h-11 w-full rounded-xl border px-3 text-base outline-none focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10 sm:max-w-sm ${errors.couponCode ? 'border-red-500' : 'border-gray-300'}`}
               />
               {errors.couponCode && <p id="coupon-code-error" className="mt-1 text-sm text-red-700">{errors.couponCode}</p>}
-              <p className="mt-1 text-xs text-gray-500">Discount codes are checked when the order is prepared.</p>
             </section>
 
             <section aria-labelledby="payment-heading" className="border-t border-gray-100 pt-5">
@@ -495,9 +474,10 @@ const Checkout: NextPage = () => {
               >
                 {submitting
                   ? <><LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> {paymentStep === 'payment' ? 'Connecting to Paystack…' : 'Preparing your order…'}</>
-                  : `Pay ${formatNaira(estimatedTotal)}`}
+                  : checkoutOrder && estimatedTotal !== undefined
+                    ? `Pay ${formatNaira(estimatedTotal)}`
+                    : 'Review order'}
               </button>
-              <p className="mt-2 text-center text-xs text-gray-500">The backend confirms your order total before Paystack opens.</p>
             </div>
           </form>
 
@@ -509,7 +489,6 @@ const Checkout: NextPage = () => {
 
             <div className="mt-5">{renderTotals()}</div>
             {cartActionError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{cartActionError}</p>}
-            <p className="mt-4 rounded-xl bg-gray-50 p-3 text-xs leading-5 text-gray-600">Prices and availability are confirmed by the backend when your order is prepared. Shipping shown before then is an estimate.</p>
           </aside>
           {cartActionError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 lg:hidden">{cartActionError}</p>}
         </div>
