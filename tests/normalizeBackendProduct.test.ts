@@ -54,6 +54,20 @@ describe('normalizeBackendProduct', () => {
     expect(product.stock).toBe(2)
   })
 
+  it('uses product SKU prefixes to correct the known backend category mismatches', () => {
+    const belt = normalizeBackendProduct({
+      category: 'jewelry',
+      sku: 'BELT-STUD-BLK-M',
+    })
+    const sunglasses = normalizeBackendProduct({
+      category: 'watches',
+      sku: 'SUN-SHIELD-GUN',
+    })
+
+    expect(belt.category).toBe('belts')
+    expect(sunglasses.category).toBe('glasses')
+  })
+
   it('exposes backend backorder availability when an active variant allows it', () => {
     const product = normalizeBackendProduct({
       variants: [
