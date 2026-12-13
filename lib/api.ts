@@ -391,6 +391,7 @@ export async function createOrder(payload: CreateOrderRequest, token?: string): 
   const res = await fetchJson<any>('/orders', {
     method: 'POST',
     token,
+    backendProxy: true,
     body: JSON.stringify({
       customerFirstName: firstName,
       ...(lastName ? { customerLastName: lastName } : {}),
@@ -409,7 +410,7 @@ export async function createOrder(payload: CreateOrderRequest, token?: string): 
 
 export async function getOrder(orderId: string, token?: string): Promise<Order> {
   const path = BASE ? `/orders/${encodeURIComponent(orderId)}` : `/api/orders/${encodeURIComponent(orderId)}`
-  const res = await fetchJson<any>(path, { token })
+  const res = await fetchJson<any>(path, { token, backendProxy: Boolean(BASE) })
   return normalizeOrder(res)
 }
 
@@ -421,6 +422,7 @@ export async function payOrder(
   const res = await fetchJson<any>(`/orders/${encodeURIComponent(orderId)}/pay`, {
     method: 'POST',
     token,
+    backendProxy: true,
     body: JSON.stringify({ callbackUrl }),
   })
   const payment = unwrapData<any>(res)

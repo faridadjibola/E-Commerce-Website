@@ -12,10 +12,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const path = Array.isArray(req.query.path) ? req.query.path : []
+  const isCheckoutOrderPath =
+    path[0] === 'orders' &&
+    ((path.length === 1 && req.method === 'POST') ||
+      (path.length === 2 && req.method === 'GET') ||
+      (path.length === 3 && path[2] === 'pay' && req.method === 'POST'))
   const isAllowedPath =
     path[0] === 'admin' ||
     (path.length === 2 && path[0] === 'auth' && path[1] === 'me') ||
-    (path[0] === 'cart' && path.length >= 1 && path.length <= 2)
+    (path[0] === 'cart' && path.length >= 1 && path.length <= 2) ||
+    isCheckoutOrderPath
   if (!isAllowedPath) return res.status(404).json({ error: 'Not found' })
 
   const authorization = req.headers.authorization
