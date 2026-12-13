@@ -14,7 +14,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const path = Array.isArray(req.query.path) ? req.query.path : []
   const isAllowedPath =
     path[0] === 'admin' ||
-    (path.length === 2 && path[0] === 'auth' && path[1] === 'me')
+    (path.length === 2 && path[0] === 'auth' && path[1] === 'me') ||
+    (path[0] === 'cart' && path.length >= 1 && path.length <= 2)
   if (!isAllowedPath) return res.status(404).json({ error: 'Not found' })
 
   const authorization = req.headers.authorization
@@ -51,7 +52,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const body = await response.text()
     return res.status(response.status).end(body)
   } catch (error) {
-    console.error('Admin backend proxy request failed.', error)
-    return res.status(502).json({ error: 'The admin service is temporarily unavailable.' })
+    console.error('Backend proxy request failed.', error)
+    return res.status(502).json({ error: 'The store service is temporarily unavailable.' })
   }
 }
