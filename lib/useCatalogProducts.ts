@@ -1,5 +1,6 @@
 import useSWR from 'swr'
 import type { Product } from '../types/api'
+import { STATIC_CATALOG_FALLBACK } from './catalogFallback'
 
 async function fetchCatalog(url: string): Promise<Product[]> {
   const response = await fetch(url)
@@ -12,14 +13,15 @@ async function fetchCatalog(url: string): Promise<Product[]> {
 }
 
 export function useCatalogProducts(fallbackData?: Product[]) {
+  const initialProducts = fallbackData ?? STATIC_CATALOG_FALLBACK
   const { data, error, isLoading } = useSWR<Product[]>('/api/products', fetchCatalog, {
-    fallbackData,
+    fallbackData: initialProducts,
     revalidateOnFocus: false,
   })
 
   return {
-    products: data ?? [],
+    products: data ?? initialProducts,
     error,
-    isLoading: isLoading && !fallbackData?.length,
+    isLoading: isLoading && initialProducts.length === 0,
   }
 }

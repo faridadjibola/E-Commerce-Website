@@ -9,24 +9,11 @@ import RevealCard from '../components/RevealCard'
 import { useCatalogProducts } from '../lib/useCatalogProducts'
 import { BACKEND_BASE_URL } from '../lib/backendConfig'
 import { normalizeBackendProduct } from '../lib/normalizeBackendProduct'
+import { STATIC_CATALOG_FALLBACK } from '../lib/catalogFallback'
 import type { Product } from '../types/api'
-import seedProducts from '../scripts/products.seed.json'
 
 type HomeProps = {
   initialProducts: Product[]
-}
-
-function getSeedCatalog(): Product[] {
-  return seedProducts.map((product) => ({
-    ...normalizeBackendProduct({
-      ...product,
-      id: product.slug,
-      sku: product.slug,
-      images: [`/products/${product.slug}/main.webp`],
-    }),
-    stock: 0,
-    catalogFallback: true,
-  }))
 }
 
 export const getStaticProps: GetStaticProps<HomeProps> = async () => {
@@ -43,12 +30,12 @@ export const getStaticProps: GetStaticProps<HomeProps> = async () => {
 
     const products = rawProducts.map(normalizeBackendProduct)
     return {
-      props: { initialProducts: products.length ? products : getSeedCatalog() },
+      props: { initialProducts: products.length ? products : STATIC_CATALOG_FALLBACK },
       revalidate: 300,
     }
   } catch (error) {
     console.warn('Unable to pre-render the live product catalog; using the static catalog until ISR retries.', error)
-    return { props: { initialProducts: getSeedCatalog() }, revalidate: 300 }
+    return { props: { initialProducts: STATIC_CATALOG_FALLBACK }, revalidate: 300 }
   } finally {
     clearTimeout(timeout)
   }

@@ -5,4 +5,4 @@ Disallow: /account/
 Disallow: /checkout
 Disallow: /api/
 
-Sitemap: https://tochiwears.com/sitemap.xml
+Sitemap: https://www.tochiwears.com/sitemap.xml

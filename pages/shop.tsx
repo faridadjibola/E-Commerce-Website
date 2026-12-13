@@ -171,7 +171,7 @@ const Shop: React.FC = () => {
             </select>
           </div>
 
-          {error ? (
+          {error && allProducts.length === 0 ? (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-5 py-12 text-center text-sm text-red-700">
               The product catalog is temporarily unavailable. Please try again shortly.
             </div>
@@ -186,9 +186,12 @@ const Shop: React.FC = () => {
                 : 'No products found. Try a different keyword, category, or clear the current filters.'}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
-              {products.map((product) => <ProductCard key={product.id} product={product} />)}
-            </div>
+            <>
+              {error && <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Showing saved catalog details while live prices and availability reconnect.</p>}
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+                {products.map((product) => <ProductCard key={product.id} product={product} />)}
+              </div>
+            </>
           )}
         </div>
       </div>
