@@ -7,22 +7,12 @@ import { CartProvider } from '../components/CartProvider'
 import { AuthProvider } from '../components/AuthProvider'
 import { SessionProvider } from 'next-auth/react'
 import AppErrorBoundary from '../components/AppErrorBoundary'
-import { useEffect } from 'react'
 import { warmBackend } from '../lib/warmBackend'
 
 export default function App({ Component, pageProps }: AppProps) {
   const { session, ...rest } = pageProps as any
   useEffect(() => {
     void warmBackend()
-  }, [])
-
-import { warmUpBackend } from '../lib/api'
-
-export default function App({ Component, pageProps }: AppProps) {
-  const { session, ...rest } = pageProps as any
-
-  useEffect(() => {
-    warmUpBackend()
   }, [])
   return (
     <SessionProvider session={session}>
