@@ -1,6 +1,9 @@
 import type { Product, ProductVariant } from '../types/api'
 
-function normalizeCategory(value: unknown): string {
+function normalizeCategory(value: unknown, sku: string): string {
+  if (sku.startsWith('BELT-')) return 'belts'
+  if (sku.startsWith('SUN-')) return 'glasses'
+
   const category = typeof value === 'string' ? value.trim().toLowerCase() : ''
   if (category.includes('belt')) return 'belts'
   if (category.includes('watch')) return 'watches'
@@ -60,6 +63,7 @@ export function normalizeBackendProduct(raw: any): Product {
   const categoryValue = typeof firstCategory === 'string'
     ? firstCategory
     : firstCategory?.slug || firstCategory?.name || raw?.category?.slug || raw?.category?.name
+  const sku = String(primary?.sku || raw?.sku || raw?.slug || '')
   const gender = ['men', 'women', 'unisex'].includes(raw?.gender) ? raw.gender : 'unisex'
 
   return {
@@ -69,10 +73,10 @@ export function normalizeBackendProduct(raw: any): Product {
     price,
     ...(discount !== undefined ? { discount } : {}),
     ...(raw?.rating !== undefined ? { rating: Number(raw.rating) } : {}),
-    category: normalizeCategory(categoryValue),
+    category: normalizeCategory(categoryValue, sku),
     gender,
     images: images.length ? images : ['/products/placeholder.svg'],
-    sku: String(primary?.sku || raw?.sku || raw?.slug || ''),
+    sku,
     stock: Number.isFinite(totalStock) ? totalStock : 0,
     description: String(raw?.description || ''),
     ...(sizes.length ? { sizes } : {}),

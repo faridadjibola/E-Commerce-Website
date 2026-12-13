@@ -1,8 +1,5 @@
 import { getSession } from 'next-auth/react'
 import { ApiError } from './api'
-import { BACKEND_BASE_URL } from './backendConfig'
-
-const BASE = BACKEND_BASE_URL
 
 export type PaginationMeta = {
   page: number
@@ -275,7 +272,7 @@ async function adminFetch<T>(
     headers.Authorization = `Bearer ${authToken}`
   }
 
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(`/api/backend${path}`, {
     ...rest,
     headers,
   })
