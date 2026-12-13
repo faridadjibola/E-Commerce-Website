@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
+import PageMeta from '../../components/PageMeta'
 
 const Account: NextPage = () => {
   const { data: session, status } = useSession()
@@ -22,6 +23,7 @@ const Account: NextPage = () => {
 
   return (
     <div className="space-y-6">
+      <PageMeta title="Your Account" description="Manage your Tochiwears profile and access your recent orders." canonicalPath="/account" noindex />
       <div className="flex flex-col gap-4 rounded-[24px] border border-gray-200 bg-gray-50 p-5 shadow-sm md:flex-row md:items-center md:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">Welcome back</p>

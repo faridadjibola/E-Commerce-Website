@@ -10,6 +10,7 @@ import type { Order } from '../types/api'
 import { useCart } from '../components/CartProvider'
 import { useAuth } from '../components/AuthProvider'
 import SafeImage from '../components/SafeImage'
+import PageMeta from '../components/PageMeta'
 
 const DELIVERY_OPTIONS = [
   { id: 'lagos', name: 'Lagos', price: 2000 },
@@ -26,7 +27,7 @@ const DELIVERY_OPTIONS = [
   { id: 'ilorin', name: 'Ilorin', price: 3000 },
 ]
 
-type CheckoutField = 'fullName' | 'email' | 'phone' | 'addressLine' | 'city' | 'state'
+type CheckoutField = 'fullName' | 'email' | 'phone' | 'addressLine' | 'city' | 'state' | 'couponCode'
 type CheckoutErrors = Partial<Record<CheckoutField, string>>
 
 const formatNaira = (amount: number) => `₦${amount.toLocaleString('en-NG')}`
@@ -174,16 +175,24 @@ const Checkout: NextPage = () => {
           deliveryAddress: 'addressLine',
           deliveryCity: 'city',
           deliveryState: 'state',
+          couponCode: 'couponCode',
         }
         const nextErrors: CheckoutErrors = {}
+        const unassociatedErrors: string[] = []
         for (const fieldError of requestError.errors) {
           const checkoutField = fieldMap[fieldError.field]
           if (checkoutField && !nextErrors[checkoutField]) {
             nextErrors[checkoutField] = fieldError.message
+          } else if (!checkoutField) {
+            unassociatedErrors.push(fieldError.message)
           }
         }
         setErrors(nextErrors)
-        setError(requestError.errors.map(({ field, message }) => `${field}: ${message}`).join(' '))
+        setError(unassociatedErrors.join(' '))
+        return
+      }
+      if (requestError instanceof ApiError && requestError.status === 400 && /coupon|discount code/i.test(requestError.message)) {
+        setErrors((current) => ({ ...current, couponCode: requestError.message }))
         return
       }
       setError(
@@ -205,6 +214,7 @@ const Checkout: NextPage = () => {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-1 py-4 sm:px-0 sm:py-8">
+      <PageMeta title="Secure Checkout" description="Enter your delivery details and pay securely for your Tochiwears order." canonicalPath="/checkout" noindex />
       <header className="flex items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">Tochiwears · secure checkout</p>
@@ -304,7 +314,7 @@ const Checkout: NextPage = () => {
                 ? <><LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> Connecting to Paystack…</>
                 : `Pay ${formatNaira(estimatedTotal)}`}
             </button>
-            <p className="text-center text-xs text-gray-500">The final amount, including any valid discount, is confirmed by the Render backend before payment.</p>
+            <p className="text-center text-xs text-gray-500">The final amount, including any valid discount, is confirmed before payment.</p>
           </form>
 
           <aside className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
@@ -332,11 +342,18 @@ const Checkout: NextPage = () => {
               <input
                 id="coupon-code"
                 value={couponCode}
-                onChange={(event) => setCouponCode(event.target.value)}
+                onChange={(event) => {
+                  setCouponCode(event.target.value)
+                  setErrors((current) => ({ ...current, couponCode: undefined }))
+                  setError('')
+                }}
                 autoComplete="off"
                 placeholder="Enter code"
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-300 px-3 text-base outline-none focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10"
+                aria-invalid={Boolean(errors.couponCode)}
+                aria-describedby={errors.couponCode ? 'coupon-code-error' : undefined}
+                className={`mt-1.5 min-h-11 w-full rounded-xl border px-3 text-base outline-none focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10 ${errors.couponCode ? 'border-red-500' : 'border-gray-300'}`}
               />
+              {errors.couponCode && <p id="coupon-code-error" className="mt-1 text-sm text-red-700">{errors.couponCode}</p>}
               <p className="mt-1 text-xs text-gray-500">Your code is checked by the backend when your order is created.</p>
             </div>
 

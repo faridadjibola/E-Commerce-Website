@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react'
 import { useRouter } from 'next/router'
 import AuthToast from '../../components/AuthToast'
 import api, { ApiError } from '../../lib/api'
+import PageMeta from '../../components/PageMeta'
 
 const inputClass = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3.5 py-3 text-sm text-gray-900 shadow-sm outline-none transition focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10'
 
@@ -58,6 +59,7 @@ const ResetPassword: NextPage = () => {
 
   return (
     <div className="mx-auto max-w-md px-4 py-8 sm:py-12">
+      <PageMeta title="Choose a New Password" description="Set a new password for your Tochiwears account using your reset link." canonicalPath="/auth/reset-password" noindex />
       <AuthToast message={error} tone="error" />
       <AuthToast message={status} tone="success" />
       <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8">

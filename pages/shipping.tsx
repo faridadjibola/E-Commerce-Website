@@ -1,7 +1,9 @@
 import type { NextPage } from 'next'
+import PageMeta from '../components/PageMeta'
 
 const Shipping: NextPage = () => (
   <div className="max-w-3xl mx-auto space-y-4">
+    <PageMeta title="Shipping Information" description="Learn about Tochiwears delivery coverage, estimated shipping times, charges, and order tracking across Nigeria." canonicalPath="/shipping" />
     <h1 className="text-3xl font-semibold">Shipping Information</h1>
     <p className="text-gray-700">
       We offer nationwide delivery across Nigeria, with fast dispatch from Lagos and reliable coverage to major cities including Abuja, Port Harcourt, Ibadan, Kano, Enugu, and beyond.

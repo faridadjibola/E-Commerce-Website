@@ -2,12 +2,14 @@ import { NextPage } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useCart } from '../components/CartProvider'
+import PageMeta from '../components/PageMeta'
 
 const Cart: NextPage = () => {
   const { items, removeFromCart, setQuantity, subtotal } = useCart()
 
   return (
     <div className="space-y-6">
+      <PageMeta title="Shopping Cart" description="Review the Tochiwears accessories in your shopping cart before secure checkout." canonicalPath="/cart" noindex />
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">Your bag</p>
@@ -29,7 +31,7 @@ const Cart: NextPage = () => {
           {items.map(it => {
             const name = it.name || 'Product'
             const price = typeof it.price === 'number' ? it.price : 0
-            const image = it.image || '/tochiwears logo.jpeg'
+            const image = it.image || '/images/tochiwears-logo.webp'
             const itemKey = it.id || it.variantId || it.productId
             const itemActionId = it.id || it.productId
             return (

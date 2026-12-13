@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useSession } from 'next-auth/react'
 import { ReactNode, useEffect, useState } from 'react'
@@ -45,6 +46,8 @@ export default function AdminLayout({ title, subtitle, actions, children }: Admi
   const [authAttempt, setAuthAttempt] = useState(0)
 
   const backendToken = (session as any)?.backendToken as string | undefined
+  const sessionRole = (session?.user as { role?: string } | undefined)?.role
+  const isLoggedInAdmin = status === 'authenticated' && Boolean(backendToken) && isAdminRole(sessionRole)
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSlowNotice(true), 4500)
@@ -56,6 +59,10 @@ export default function AdminLayout({ title, subtitle, actions, children }: Admi
 
     if (status === 'unauthenticated' || !backendToken) {
       router.replace(`/auth/signin?callbackUrl=${encodeURIComponent(router.asPath)}`)
+      return
+    }
+    if (!isAdminRole(sessionRole)) {
+      setAuthState('forbidden')
       return
     }
 
@@ -90,26 +97,42 @@ export default function AdminLayout({ title, subtitle, actions, children }: Admi
     return () => {
       cancelled = true
     }
-  }, [status, backendToken, router, session, authAttempt])
+  }, [status, backendToken, router, session, sessionRole, authAttempt])
 
-  if (status === 'loading' || authState === 'checking') {
+  if (status === 'loading') {
     return (
-      <div className="flex min-h-[55vh] flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-        <LoaderCircle className="h-7 w-7 animate-spin text-gray-800" aria-hidden="true" />
-        <p className="mt-4 text-sm font-medium text-gray-900">Verifying admin session...</p>
-        {slowNotice && (
-          <p className="mt-2 max-w-md text-xs text-gray-500">
-            The backend server is waking up from sleep. First load on Render can take up to 50 seconds.
-          </p>
-        )}
-      </div>
+      <>
+        <Head><title>Loading account | Tochiwears Admin</title><meta name="robots" content="noindex,nofollow" /></Head>
+        <p role="status" className="text-sm text-gray-600">Loading your account...</p>
+      </>
+    )
+  }
+
+  if (!isLoggedInAdmin) return null
+
+  if (authState === 'checking') {
+    return (
+      <>
+        <Head><title>{title} | Tochiwears Admin</title><meta name="robots" content="noindex,nofollow" /></Head>
+        <div className="flex min-h-[55vh] flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+          <LoaderCircle className="h-7 w-7 animate-spin text-gray-800" aria-hidden="true" />
+          <p className="mt-4 text-sm font-medium text-gray-900">Verifying admin session...</p>
+          {slowNotice && (
+            <p className="mt-2 max-w-md text-xs text-gray-500">
+              The backend server is waking up from sleep. First load on Render can take up to 50 seconds.
+            </p>
+          )}
+        </div>
+      </>
     )
   }
 
   if (authState === 'forbidden') {
     return (
-      <div className="flex min-h-[55vh] items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+      <>
+        <Head><title>Access denied | Tochiwears Admin</title><meta name="robots" content="noindex,nofollow" /></Head>
+        <div className="flex min-h-[55vh] items-center justify-center px-4 py-12">
+          <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
             <ShieldAlert className="h-6 w-6" aria-hidden="true" />
           </div>
@@ -132,16 +155,19 @@ export default function AdminLayout({ title, subtitle, actions, children }: Admi
             >
               Sign out
             </button>
+            </div>
           </div>
         </div>
-      </div>
+      </>
     )
   }
 
   if (authState === 'error') {
     return (
-      <div className="flex min-h-[55vh] items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center shadow-sm">
+      <>
+        <Head><title>Session verification failed | Tochiwears Admin</title><meta name="robots" content="noindex,nofollow" /></Head>
+        <div className="flex min-h-[55vh] items-center justify-center px-4 py-12">
+          <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center shadow-sm">
           <h1 className="text-xl font-semibold text-gray-900">Could not verify access</h1>
           <p role="alert" className="mt-2 text-sm text-red-700">{authError}</p>
           <button
@@ -151,12 +177,15 @@ export default function AdminLayout({ title, subtitle, actions, children }: Admi
           >
             Try again
           </button>
+          </div>
         </div>
-      </div>
+      </>
     )
   }
 
   return (
+    <>
+    <Head><title>{title} | Tochiwears Admin</title><meta name="robots" content="noindex,nofollow" /></Head>
     <div className="space-y-6">
       <div className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -214,5 +243,6 @@ export default function AdminLayout({ title, subtitle, actions, children }: Admi
 
       {children}
     </div>
+    </>
   )
 }

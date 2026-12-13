@@ -31,6 +31,7 @@ export type Product = {
   allowBackorder?: boolean
   publishedAt?: string
   newArrival?: boolean
+  catalogFallback?: boolean
 }
 
 export type User = {

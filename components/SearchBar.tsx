@@ -198,7 +198,7 @@ export default function SearchBar({
                     }}
                     className={`flex items-center gap-3 rounded-lg px-3 py-2 transition ${activeIndex === index ? 'bg-gray-100' : 'hover:bg-gray-50'}`}
                   >
-                    <Image src={product.images[0] || '/tochiwears logo.jpeg'} alt="" width={48} height={48} unoptimized className="h-12 w-12 rounded-lg object-cover" />
+                    <Image src={product.images[0] || '/images/tochiwears-logo.webp'} alt="" width={48} height={48} className="h-12 w-12 rounded-lg object-cover" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-gray-900">{product.name}</span>
                       <span className="block text-xs capitalize text-gray-500">{product.category}</span>

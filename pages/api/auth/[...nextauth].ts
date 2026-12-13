@@ -3,8 +3,7 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import { isAdminRole, normalizeRole } from '../../../lib/admin'
 import { parseBackendLoginResponse } from '../../../lib/authResponse'
 import { verifyUser } from '../../../lib/users'
-
-const BACKEND_BASE = (process.env.NEXT_PUBLIC_API_BASE || 'https://tochiwears-backend.onrender.com').replace(/\/+$/, '')
+import { BACKEND_BASE_URL } from '../../../lib/backendConfig'
 
 export default NextAuth({
   secret: process.env.NEXTAUTH_SECRET,
@@ -18,9 +17,9 @@ export default NextAuth({
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null
 
-        if (BACKEND_BASE) {
+        if (BACKEND_BASE_URL) {
           const email = credentials.email.trim().toLowerCase()
-          const res = await fetch(`${BACKEND_BASE}/auth/login`, {
+          const res = await fetch(`${BACKEND_BASE_URL}/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password: credentials.password }),
@@ -36,7 +35,7 @@ export default NextAuth({
           let lastName = data.lastName || ''
           let phone = data.phone || ''
           try {
-            const meRes = await fetch(`${BACKEND_BASE}/auth/me`, {
+            const meRes = await fetch(`${BACKEND_BASE_URL}/auth/me`, {
               headers: { Authorization: `Bearer ${token}` },
             })
             if (meRes.ok) {

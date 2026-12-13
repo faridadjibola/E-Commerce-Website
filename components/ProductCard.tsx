@@ -15,11 +15,11 @@ const ProductCard: React.FC<{ product: Product; slowImageZoom?: boolean }> = ({ 
     product.sizes?.length ||
     activeVariants.length > 1
   )
-  const canPurchase = product.stock > 0 ||
+  const canPurchase = !product.catalogFallback && (product.stock > 0 ||
     product.allowBackorder === true ||
     activeVariants.some((variant) =>
       Number(variant.availableQty ?? product.stock) > 0 || variant.allowBackorder === true
-    )
+    ))
   const variantId = product.variantId || activeVariants.find((variant) =>
     Number(variant.availableQty ?? product.stock) > 0 || variant.allowBackorder === true
   )?.id
@@ -58,13 +58,13 @@ const ProductCard: React.FC<{ product: Product; slowImageZoom?: boolean }> = ({ 
               <span className="rounded-full bg-rose-50 px-2 py-1 text-rose-700">Sale</span>
             )}
             <span className={`rounded-full px-2 py-1 ${product.stock > 0 ? 'bg-emerald-50 text-emerald-700' : product.allowBackorder ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
-              {product.stock > 0 ? 'In stock' : product.allowBackorder ? 'Available on backorder' : 'Out of stock'}
+              {product.catalogFallback ? 'Availability updating' : product.stock > 0 ? 'In stock' : product.allowBackorder ? 'Available on backorder' : 'Out of stock'}
             </span>
           </div>
           <h3 className="min-h-[2.75rem] text-sm font-semibold leading-5 text-gray-900 sm:text-base">{product.name}</h3>
           <div className="mt-auto flex items-center justify-between gap-3 pt-3">
             <div className="text-base font-bold text-gray-900 sm:text-lg">
-              {price > 0 ? `₦${price.toLocaleString()}` : 'Price unavailable'}
+              {product.catalogFallback ? 'Live price unavailable' : price > 0 ? `₦${price.toLocaleString()}` : 'Price unavailable'}
             </div>
             {typeof product.discount === 'number' && product.discount < product.price && (
               <span className="text-xs text-gray-500 line-through">₦{product.price.toLocaleString()}</span>
@@ -91,7 +91,7 @@ const ProductCard: React.FC<{ product: Product; slowImageZoom?: boolean }> = ({ 
             disabled={!canPurchase || adding}
             className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-gray-950 px-3 text-sm font-semibold text-white transition hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600"
           >
-            {adding ? 'Adding…' : !canPurchase ? 'Out of stock' : feedback.startsWith('Added') ? 'Added to bag' : 'Add to bag'}
+            {adding ? 'Adding…' : product.catalogFallback ? 'Updating catalog…' : !canPurchase ? 'Out of stock' : feedback.startsWith('Added') ? 'Added to bag' : 'Add to bag'}
           </button>
         )}
         {feedback && (

@@ -1,7 +1,9 @@
 import type { NextPage } from 'next'
+import PageMeta from '../components/PageMeta'
 
 const Returns: NextPage = () => (
   <div className="mx-auto max-w-4xl px-4 py-10 md:px-8 lg:px-12">
+    <PageMeta title="Returns & Refunds Policy" description="Review Tochiwears return, exchange, refund, and order-cancellation terms for purchases in Nigeria." canonicalPath="/returns" />
     <div className="mb-8">
       <p className="mb-3 text-sm font-medium uppercase tracking-[0.2em] text-gray-500">Refund &amp; Returns Policy</p>
       <h1 className="text-3xl font-semibold tracking-tight text-gray-900 md:text-4xl">Refund &amp; Returns Policy</h1>

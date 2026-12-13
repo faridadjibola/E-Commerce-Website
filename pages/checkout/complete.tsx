@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'
 import { LoaderCircle, Mail, MessageCircle, Printer, RefreshCw, ShieldCheck } from 'lucide-react'
 import api from '../../lib/api'
 import type { Order } from '../../types/api'
+import PageMeta from '../../components/PageMeta'
 
 const WHATSAPP_URL = 'https://wa.me/message/HLJIV7IE6GKAG1'
 const SUPPORT_EMAIL = 'hello@tochiwears.com'
@@ -123,6 +124,7 @@ const CheckoutComplete: NextPage = () => {
 
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-1 py-5 sm:px-0 sm:py-10">
+      <PageMeta title="Order Confirmation" description="Check the payment confirmation and receipt details for your Tochiwears order." canonicalPath="/checkout/complete" noindex />
       <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8">
         <div className="flex flex-col items-center text-center">
           {isPaid ? (

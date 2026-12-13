@@ -4,7 +4,7 @@ import PageMeta from '../components/PageMeta'
 export default function NotFound() {
   return (
     <div className="mx-auto flex min-h-[55vh] max-w-2xl flex-col items-center justify-center px-4 py-16 text-center">
-      <PageMeta title="Page not found" description="This Tochiwears page could not be found." />
+      <PageMeta title="Page Not Found" description="This Tochiwears page could not be found. Browse the latest accessories or contact our support team." noindex />
       <p className="text-sm font-semibold uppercase tracking-[0.2em] text-gray-500">404 · Page not found</p>
       <h1 className="mt-4 text-3xl font-bold tracking-tight text-gray-950 sm:text-4xl">Looks like this page moved.</h1>
       <p className="mt-3 max-w-md text-sm leading-6 text-gray-600">

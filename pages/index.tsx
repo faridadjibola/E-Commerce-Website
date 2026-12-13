@@ -1,12 +1,58 @@
 import type { FormEvent } from 'react'
 import { useState } from 'react'
-import type { NextPage } from 'next'
+import type { GetStaticProps, NextPage } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import PageMeta from '../components/PageMeta'
 import ProductCard from '../components/ProductCard'
 import RevealCard from '../components/RevealCard'
 import { useCatalogProducts } from '../lib/useCatalogProducts'
+import { BACKEND_BASE_URL } from '../lib/backendConfig'
+import { normalizeBackendProduct } from '../lib/normalizeBackendProduct'
+import type { Product } from '../types/api'
+import seedProducts from '../scripts/products.seed.json'
+
+type HomeProps = {
+  initialProducts: Product[]
+}
+
+function getSeedCatalog(): Product[] {
+  return seedProducts.map((product) => ({
+    ...normalizeBackendProduct({
+      ...product,
+      id: product.slug,
+      sku: product.slug,
+      images: [`/products/${product.slug}/main.webp`],
+    }),
+    stock: 0,
+    catalogFallback: true,
+  }))
+}
+
+export const getStaticProps: GetStaticProps<HomeProps> = async () => {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 8000)
+
+  try {
+    const response = await fetch(`${BACKEND_BASE_URL}/api/products`, { signal: controller.signal })
+    if (!response.ok) throw new Error(`Catalog request failed with HTTP ${response.status}`)
+
+    const payload = await response.json()
+    const rawProducts = payload?.data ?? payload
+    if (!Array.isArray(rawProducts)) throw new Error('Catalog response was not a product list')
+
+    const products = rawProducts.map(normalizeBackendProduct)
+    return {
+      props: { initialProducts: products.length ? products : getSeedCatalog() },
+      revalidate: 300,
+    }
+  } catch (error) {
+    console.warn('Unable to pre-render the live product catalog; using the static catalog until ISR retries.', error)
+    return { props: { initialProducts: getSeedCatalog() }, revalidate: 300 }
+  } finally {
+    clearTimeout(timeout)
+  }
+}
 
 const featuredCategories = [
   { title: 'Jewelry', href: '/jewelry', image: '/products/cuban-link-chain/main.webp', alt: 'Cuban Link Chain jewelry' },
@@ -15,11 +61,11 @@ const featuredCategories = [
   { title: 'Glasses', href: '/glasses', image: '/products/oversized-square-shades/main.webp', alt: 'Oversized square sunglasses' },
 ]
 
-const Home: NextPage = () => {
+const Home: NextPage<HomeProps> = ({ initialProducts }) => {
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
   const [newsletterMessage, setNewsletterMessage] = useState('')
-  const { products, error: catalogError, isLoading: catalogLoading } = useCatalogProducts()
+  const { products, error: catalogError, isLoading: catalogLoading } = useCatalogProducts(initialProducts)
   const newArrivals = [...products]
     .sort((a, b) => Date.parse(b.publishedAt || '') - Date.parse(a.publishedAt || ''))
     .slice(0, 6)
@@ -82,12 +128,12 @@ const Home: NextPage = () => {
 
   return (
     <div>
-      <PageMeta title="Home" description="Shop Tochiwears accessories including jewelry, watches, belts, glasses, and everyday essentials." canonicalPath="/" />
+      <PageMeta title="Tochiwears | Premium Belts, Jewelry, Watches & Glasses in Nigeria" description="Shop premium belts, jewelry, watches and glasses at Tochiwears Nigeria. Discover statement accessories, secure checkout and nationwide delivery." canonicalPath="/" />
       <div className="space-y-9 sm:space-y-12">
         <section className="relative overflow-hidden rounded-2xl border border-gray-200 bg-black sm:rounded-[22px]">
           <div className="relative h-[350px] sm:h-[410px] md:h-[560px]">
             <Image
-            src="/products/street-canvas-web-belt/main.webp"
+            src="/images/home-hero.webp"
             alt="Street fashion accessory styling"
             fill
             sizes="100vw"
@@ -139,7 +185,7 @@ const Home: NextPage = () => {
         </div>
       </section>
 
-      {catalogError ? (
+      {catalogError && products.length === 0 ? (
         <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-center text-sm text-red-700">
           The product catalog is temporarily unavailable. Please try again shortly.
         </p>
@@ -149,6 +195,7 @@ const Home: NextPage = () => {
         <p className="py-6 text-center text-sm text-gray-600">No published products yet.</p>
       ) : (
         <>
+          {catalogError && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm text-amber-900">Showing saved catalog details while live prices and availability reconnect.</p>}
           <ProductSection title="New Arrivals" items={newArrivals} href="/shop" reveal />
           <ProductSection title="Best Sellers" items={bestSellers} href="/shop" reveal />
           <ProductSection title="Trending Now" items={trendingNow} href="/shop" />
