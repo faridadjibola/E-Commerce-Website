@@ -196,6 +196,14 @@ const CheckoutComplete: NextPage = () => {
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
               <p>{isPaid ? 'Next: we’ll prepare your items and send tracking details when your order ships. Delivery typically takes 3–7 business days.' : 'Your order will remain pending until the payment provider confirms it. You can refresh this status or try the payment again.'}</p>
             </div>
+            {isPaid && (
+              <Link
+                href={`/account/orders/${encodeURIComponent(order.id)}`}
+                className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-gray-300 px-4 text-sm font-semibold text-gray-900 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
+              >
+                Track your order
+              </Link>
+            )}
           </div>
         ) : (
           <p className="mt-6 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
