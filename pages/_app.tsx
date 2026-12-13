@@ -1,14 +1,20 @@
 import '../styles/globals.css'
 import type { AppProps } from 'next/app'
 import Head from 'next/head'
+import { useEffect } from 'react'
 import Layout from '../components/Layout'
 import { CartProvider } from '../components/CartProvider'
 import { AuthProvider } from '../components/AuthProvider'
 import { SessionProvider } from 'next-auth/react'
 import AppErrorBoundary from '../components/AppErrorBoundary'
+import { warmUpBackend } from '../lib/api'
 
 export default function App({ Component, pageProps }: AppProps) {
   const { session, ...rest } = pageProps as any
+
+  useEffect(() => {
+    warmUpBackend()
+  }, [])
   return (
     <SessionProvider session={session}>
       <Head>
