@@ -11,8 +11,9 @@ import {
   OrderPaymentResponse,
 } from '../types/api'
 import { normalizeBackendProduct } from './normalizeBackendProduct'
+import { BACKEND_BASE_URL } from './backendConfig'
 
-const BASE = (process.env.NEXT_PUBLIC_API_BASE || 'https://tochiwears-backend.onrender.com').replace(/\/+$/, '')
+const BASE = BACKEND_BASE_URL
 
 export const isExternalBackend = () => Boolean(BASE)
 

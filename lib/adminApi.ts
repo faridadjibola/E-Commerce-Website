@@ -1,7 +1,8 @@
 import { getSession } from 'next-auth/react'
 import { ApiError } from './api'
+import { BACKEND_BASE_URL } from './backendConfig'
 
-const BASE = (process.env.NEXT_PUBLIC_API_BASE || 'https://tochiwears-backend.onrender.com').replace(/\/+$/, '')
+const BASE = BACKEND_BASE_URL
 
 export type PaginationMeta = {
   page: number

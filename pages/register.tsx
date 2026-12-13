@@ -5,6 +5,7 @@ import { FormEvent, useState } from 'react'
 import { useRouter } from 'next/router'
 import AuthToast from '../components/AuthToast'
 import api, { ApiError } from '../lib/api'
+import PageMeta from '../components/PageMeta'
 
 type RegisterFields = 'name' | 'email' | 'phone' | 'password' | 'confirmPassword' | 'terms'
 type Errors = Partial<Record<RegisterFields, string>>
@@ -87,12 +88,13 @@ const Register: NextPage = () => {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
+      <PageMeta title="Create an Account" description="Create a Tochiwears account for secure checkout and easy access to your order history." canonicalPath="/register" noindex />
       <AuthToast message={error} tone="error" />
       <AuthToast message={notice} tone="success" />
       <div className="grid overflow-hidden rounded-[28px] border border-gray-200 bg-white shadow-sm lg:grid-cols-[1.05fr_1fr]">
         <aside className="hidden bg-neutral-950 p-8 text-white lg:flex lg:flex-col lg:justify-between">
           <div>
-            <Image src="/tochiwears logo.jpeg" alt="Tochiwears" width={64} height={64} className="mb-6 h-14 w-auto rounded-lg bg-white/5 p-2" priority />
+            <Image src="/images/tochiwears-logo.webp" alt="Tochiwears" width={64} height={64} className="mb-6 h-14 w-auto rounded-lg bg-white/5 p-2" />
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/70">Tochiwears account</p>
             <h1 className="mt-4 text-3xl font-bold tracking-tight">Create your account</h1>
             <p className="mt-3 max-w-sm text-sm leading-6 text-white/75">Join the community, manage your orders, and keep every checkout faster with one saved profile.</p>
@@ -108,7 +110,7 @@ const Register: NextPage = () => {
         <section className="p-5 sm:p-8 lg:p-10">
           <div className="mb-7 text-center lg:text-left">
             <div className="mb-4 flex items-center justify-center gap-3 lg:justify-start">
-              <Image src="/tochiwears logo.jpeg" alt="Tochiwears" width={48} height={48} className="h-12 w-auto rounded-lg bg-neutral-950 p-2" priority />
+              <Image src="/images/tochiwears-logo.webp" alt="Tochiwears" width={48} height={48} className="h-12 w-auto rounded-lg bg-neutral-950 p-2" priority />
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">Tochiwears</p>
             </div>
             <h2 className="text-2xl font-bold text-gray-950">Create account</h2>

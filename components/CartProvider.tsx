@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { CartItem } from '../types/api'
 import api, { isExternalBackend } from '../lib/api'
+import { warmBackend } from '../lib/warmBackend'
 
 type CartContextType = {
   items: CartItem[]
@@ -28,6 +29,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     ;(async () => {
       try {
+        await warmBackend()
         const c = await api.getCart(backendToken)
         setItems(c)
       } catch {

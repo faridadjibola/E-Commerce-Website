@@ -2,6 +2,7 @@ import type { NextPage } from 'next'
 import Image from 'next/image'
 import CatalogGrid from '../components/CatalogGrid'
 import { useCatalogProducts } from '../lib/useCatalogProducts'
+import PageMeta from '../components/PageMeta'
 
 const Belts: NextPage = () => {
   const { products, error, isLoading } = useCatalogProducts()
@@ -9,6 +10,7 @@ const Belts: NextPage = () => {
 
   return (
     <div className="space-y-8">
+      <PageMeta title="Premium Belts" description="Shop Tochiwears men's and unisex belts, from everyday woven styles to bold statement buckles." canonicalPath="/belts" />
       <section className="relative overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
         <div className="grid md:grid-cols-2">
           <div className="relative h-72 w-full md:h-full">

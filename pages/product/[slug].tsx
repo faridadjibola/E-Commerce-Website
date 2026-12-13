@@ -10,6 +10,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/router'
 import { useCart } from '../../components/CartProvider'
 import PageMeta from '../../components/PageMeta'
+import { SITE_URL } from '../../lib/metadata'
 
 type Props = {
   product: Product | null
@@ -65,6 +66,25 @@ const ProductPage: NextPage<Props> = ({ product, relatedProducts, catalogError, 
       (Number(variant.availableQty ?? product.stock) > 0 || variant.allowBackorder === true)
     )
     : (product.stock > 0 || product.allowBackorder === true) && product.price > 0
+  const productJsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.description,
+    sku: product.sku,
+    image: images.map((image) => image.startsWith('http') ? image : `${SITE_URL}${image}`),
+    brand: { '@type': 'Brand', name: 'Tochiwears' },
+    offers: {
+      '@type': 'Offer',
+      url: `${SITE_URL}/product/${product.slug}`,
+      priceCurrency: 'NGN',
+      price: String(product.discount ?? product.price),
+      availability: product.stock > 0 || canBackorder
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+      itemCondition: 'https://schema.org/NewCondition',
+    },
+  }).replace(/</g, '\\u003c')
 
   const resolveVariantId = () => {
     if (product.variants && product.variants.length > 0) {
@@ -122,6 +142,7 @@ const ProductPage: NextPage<Props> = ({ product, relatedProducts, catalogError, 
   return (
     <div className="space-y-10 pb-20 md:pb-0">
       <PageMeta title={product.name} description={product.description} canonicalPath={`/product/${product.slug}`} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: productJsonLd }} />
       <div className="grid gap-6 md:grid-cols-2 md:items-start">
         <div className="overflow-hidden rounded-[22px] border border-gray-200 bg-white shadow-sm">
           <button

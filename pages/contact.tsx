@@ -3,7 +3,7 @@ import { CheckCircle2, LoaderCircle, Mail, MessageCircle, Phone, Send } from 'lu
 import PageMeta from '../components/PageMeta'
 
 const WHATSAPP_URL = 'https://wa.me/message/HLJIV7IE6GKAG1'
-const INSTAGRAM_URL = 'https://www.instagram.com/tochi_wears?igsh=YWczeDE4M2E2YzEx'
+const INSTAGRAM_URL = 'https://www.instagram.com/tochi_wears'
 const TIKTOK_URL = 'https://www.tiktok.com/@tochiwears'
 
 type FormValues = { name: string; email: string; phone: string; message: string; website: string }
@@ -70,8 +70,7 @@ export default function Contact() {
           <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5">
             <p className="text-sm font-semibold text-gray-900">WhatsApp</p>
             <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 text-sm text-gray-700 transition hover:text-gray-950"><MessageCircle className="h-4 w-4" aria-hidden="true" /> Chat with us</a>
-            <p className="mt-2 text-sm text-gray-600">Phone: 09027951472</p>
-            <a href="tel:+2349027951472" className="mt-1 flex items-center gap-2 text-sm text-gray-700 transition hover:text-gray-950"><Phone className="h-4 w-4" aria-hidden="true" /> Call us</a>
+            <a href="tel:+2349027951472" className="mt-2 flex items-center gap-2 text-sm text-gray-700 transition hover:text-gray-950"><Phone className="h-4 w-4" aria-hidden="true" /> 09027951472</a>
           </div>
           <div className="rounded-2xl border border-gray-200 bg-white p-5">
             <p className="text-sm font-semibold text-gray-900">Email</p>

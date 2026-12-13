@@ -11,14 +11,15 @@ async function fetchCatalog(url: string): Promise<Product[]> {
   return products
 }
 
-export function useCatalogProducts() {
+export function useCatalogProducts(fallbackData?: Product[]) {
   const { data, error, isLoading } = useSWR<Product[]>('/api/products', fetchCatalog, {
+    fallbackData,
     revalidateOnFocus: false,
   })
 
   return {
     products: data ?? [],
     error,
-    isLoading,
+    isLoading: isLoading && !fallbackData?.length,
   }
 }

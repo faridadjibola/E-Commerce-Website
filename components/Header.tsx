@@ -6,6 +6,7 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useAuth } from './AuthProvider'
 import { useCart } from './CartProvider'
 import SearchBar from './SearchBar'
+import { isAdminRole } from '../lib/admin'
 
 const collectionLinks = [
   { label: 'Men', href: '/men' },
@@ -29,7 +30,7 @@ const Header = () => {
   const drawerRef = useRef<HTMLElement>(null)
   const itemCount = items.reduce((total, item) => total + item.quantity, 0)
   const currentPath = router.asPath.split('?')[0].replace(/\/$/, '') || '/'
-  const isAdmin = auth.user?.role === 'admin'
+  const isAdmin = isAdminRole(auth.user?.role)
 
   useEffect(() => {
     const updateShadow = () => setScrolled(window.scrollY > 2)
@@ -97,7 +98,7 @@ const Header = () => {
 
         <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2 rounded outline-none focus-visible:ring-2 focus-visible:ring-gray-900/30" aria-label="Tochiwears home">
           <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-neutral-950" aria-hidden="true">
-            <Image src="/tochiwears logo.jpeg" alt="" width={78} height={47} priority className="absolute left-1/2 top-1/2 h-[47px] w-[78px] max-w-none -translate-x-1/2 -translate-y-1/2 object-cover" />
+            <Image src="/images/tochiwears-logo.webp" alt="" fill priority sizes="40px" className="object-contain" />
           </span>
           <span className="whitespace-nowrap text-base font-bold text-neutral-950 lg:text-lg">Tochiwears</span>
         </Link>
@@ -143,7 +144,7 @@ const Header = () => {
             <Search size={20} aria-hidden="true" />
           </button>
 
-          <Link href="/cart" className="relative inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-lg text-gray-900 outline-none transition hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-gray-900/40" aria-label="Cart">
+          <Link href="/cart" className="relative inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-lg text-gray-900 outline-none transition hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-gray-900/40" aria-label={`Cart, ${itemCount} items`}>
             <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />
             {itemCount > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-neutral-950 px-1 text-[10px] font-semibold leading-none text-white">{itemCount > 99 ? '99+' : itemCount}</span>}
           </Link>

@@ -34,14 +34,14 @@ const Footer: React.FC = () => {
         </div>
         <div>
           <h4 className="font-semibold mb-3">Contact</h4>
-          <p className="text-sm">Phone: 09027951472</p>
+          <p className="text-sm">Phone: <a href="tel:+2349027951472" className="underline underline-offset-2">09027951472</a></p>
           <div className="mt-3 flex items-center gap-3">
-            <a href="https://www.instagram.com/tochi_wears?igsh=YWczeDE4M2E2YzEx&utm_source=qr" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="group flex h-10 w-10 items-center justify-center rounded-full bg-black text-white transition duration-200 hover:scale-105 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900/40">
+            <a href="https://www.instagram.com/tochi_wears" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="group flex h-10 w-10 items-center justify-center rounded-full bg-black text-white transition duration-200 hover:scale-105 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900/40">
               <svg viewBox="0 0 24 24" className="h-[20px] w-[20px] fill-current" aria-hidden="true">
                 <path d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5Zm0 2a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3H7Zm5 3.2A4.8 4.8 0 1 1 7.2 12 4.8 4.8 0 0 1 12 7.2Zm0 2A2.8 2.8 0 1 0 14.8 12 2.8 2.8 0 0 0 12 9.2Zm5.1-3.2a1.1 1.1 0 1 1-1.1 1.1 1.1 1.1 0 0 1 1.1-1.1Z"/>
               </svg>
             </a>
-            <a href="https://www.tiktok.com/@tochiwears?_r=1&_d=f31e5k26cm227e&sec_uid=MS4wLjABAAAA94C_V0FOmwpmCp6vAxO6EMpiKfwCUanklZT_-OKVeGR7mL-UGz53mZx7E8GOx4SP&share_author_id=7501675187046761527&sharer_language=en&source=h5_m&u_code=ek74l5c24hldef&item_author_type=1&utm_source=copy&tt_from=copy&enable_checksum=1&utm_medium=ios&share_link_id=4918F45B-528E-488A-8334-623401DFA6DE&user_id=7501675187046761527&sec_user_id=MS4wLjABAAAA94C_V0FOmwpmCp6vAxO6EMpiKfwCUanklZT_-OKVeGR7mL-UGz53mZx7E8GOx4SP&social_share_type=4&ug_btm=b8727,b0&utm_campaign=client_share&share_app_id=1233" target="_blank" rel="noopener noreferrer" aria-label="TikTok" className="group flex h-10 w-10 items-center justify-center rounded-full bg-black text-white transition duration-200 hover:scale-105 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900/40">
+            <a href="https://www.tiktok.com/@tochiwears" target="_blank" rel="noopener noreferrer" aria-label="TikTok" className="group flex h-10 w-10 items-center justify-center rounded-full bg-black text-white transition duration-200 hover:scale-105 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900/40">
               <svg viewBox="0 0 24 24" className="h-[20px] w-[20px] fill-current" aria-hidden="true">
                 <path d="M14.5 3c.55 1.55 1.76 2.7 3.47 3.07v2.42a6.03 6.03 0 0 1-3.47-1v6.68a4.69 4.69 0 1 1-4.69-4.69c.26 0 .52.02.77.08v2.57a2.13 2.13 0 1 0 1.36 2.05V3h2.56Z"/>
               </svg>

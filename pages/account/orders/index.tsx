@@ -4,6 +4,7 @@ import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { getOrders } from '../../../lib/api'
+import PageMeta from '../../../components/PageMeta'
 
 const OrdersPage: NextPage = () => {
   const { data: session, status } = useSession()
@@ -40,6 +41,7 @@ const OrdersPage: NextPage = () => {
 
   return (
     <div className="space-y-6">
+      <PageMeta title="Your Orders" description="Review order history and status for your Tochiwears account." canonicalPath="/account/orders" noindex />
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">Account</p>
