@@ -475,7 +475,20 @@ export async function initiateCard(amount: number, email: string): Promise<Payme
   })
 }
 
+const WARM_UP_INTERVAL_MS = 10 * 60 * 1000
+let lastWarmUpAt = 0
+
+/** Silently wakes the backend service once every 10 minutes on storefront mount. */
+export function warmUpBackend(): void {
+  if (!BASE || typeof window === 'undefined') return
+  const now = Date.now()
+  if (now - lastWarmUpAt < WARM_UP_INTERVAL_MS) return
+  lastWarmUpAt = now
+  void fetch(`${BASE}/health`, { method: 'GET', keepalive: true }).catch(() => undefined)
+}
+
 const api = {
+  warmUpBackend,
   getProducts,
   getProduct,
   registerUser,
