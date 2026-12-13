@@ -112,8 +112,14 @@ function normalizeCartItems(payload: any): CartItem[] {
 
   return rawList.map((item: any) => {
     const unitKobo = item?.unitPriceKobo ?? item?.priceKobo ?? item?.variant?.priceKobo
-    const rawImage = item?.image ?? item?.product?.images?.[0]
-    const image = typeof rawImage === 'string' ? rawImage : rawImage?.url
+    const rawImage =
+      item?.image ??
+      item?.imageUrl ??
+      item?.productImage ??
+      item?.product?.image ??
+      item?.product?.imageUrl ??
+      item?.product?.images?.[0]
+    const image = typeof rawImage === 'string' ? rawImage : rawImage?.url ?? rawImage?.src
     const unitPrice =
       typeof item?.price === 'number'
         ? item.price
@@ -123,8 +129,17 @@ function normalizeCartItems(payload: any): CartItem[] {
 
     return {
       ...(item?.id ? { id: String(item.id) } : {}),
-      productId: String(item?.productId ?? item?.variant?.productId ?? item?.variantId ?? ''),
-      ...(item?.variantId ? { variantId: String(item.variantId) } : {}),
+      productId: String(
+        item?.productId ??
+          item?.variant?.productId ??
+          item?.product?.id ??
+          item?.variantId ??
+          item?.variant?.id ??
+          ''
+      ),
+      ...(item?.variantId || item?.variant?.id
+        ? { variantId: String(item?.variantId ?? item?.variant?.id) }
+        : {}),
       quantity: Number(item?.quantity ?? 1),
       ...(item?.productName || item?.name || item?.product?.name
         ? { name: String(item?.productName || item?.name || item?.product?.name) }

@@ -1,11 +1,41 @@
 import { NextPage } from 'next'
-import Image from 'next/image'
 import Link from 'next/link'
+import { useEffect, useMemo, useState } from 'react'
 import { useCart } from '../components/CartProvider'
+import SafeImage from '../components/SafeImage'
+import { getCartProductImage } from '../lib/cartProductImage'
+import type { Product } from '../types/api'
 import PageMeta from '../components/PageMeta'
 
 const Cart: NextPage = () => {
   const { items, removeFromCart, setQuantity, subtotal } = useCart()
+  const [products, setProducts] = useState<Product[]>([])
+  const missingImageIds = useMemo(
+    () => [...new Set(items.filter((item) => !item.image).map((item) => item.productId).filter(Boolean))].sort().join(','),
+    [items]
+  )
+
+  useEffect(() => {
+    if (!missingImageIds) return
+
+    const controller = new AbortController()
+    ;(async () => {
+      try {
+        const response = await fetch('/api/products', { signal: controller.signal })
+        if (!response.ok) throw new Error(`Product catalog request failed with HTTP ${response.status}.`)
+
+        const catalog: unknown = await response.json()
+        if (!Array.isArray(catalog)) throw new Error('Product catalog response was not a list.')
+        setProducts(catalog as Product[])
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error('Unable to load product images for the cart.', error)
+        }
+      }
+    })()
+
+    return () => controller.abort()
+  }, [missingImageIds])
 
   return (
     <div className="space-y-6">
@@ -31,13 +61,13 @@ const Cart: NextPage = () => {
           {items.map(it => {
             const name = it.name || 'Product'
             const price = typeof it.price === 'number' ? it.price : 0
-            const image = it.image || '/images/tochiwears-logo.webp'
+            const image = getCartProductImage(it, products)
             const itemKey = it.id || it.variantId || it.productId
             const itemActionId = it.id || it.productId
             return (
               <div key={itemKey} className="flex gap-3 rounded-[22px] border border-gray-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4">
                 <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-gray-100 sm:h-28 sm:w-28">
-                  <Image src={image} alt={name} width={120} height={120} className="h-full w-full object-cover" />
+                  <SafeImage src={image} alt={name} width={120} height={120} className="h-full w-full object-cover" />
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
