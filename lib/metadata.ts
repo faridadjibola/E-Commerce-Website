@@ -1,4 +1,4 @@
-export const SITE_URL = 'https://tochiwears.com'
+export const SITE_URL = 'https://www.tochiwears.com'
 
 export function normalizeCanonicalPath(value: string): string {
   const trimmed = value.trim()
@@ -7,7 +7,9 @@ export function normalizeCanonicalPath(value: string): string {
   if (/^https?:\/\//i.test(trimmed)) {
     try {
       const url = new URL(trimmed)
-      if (url.origin !== new URL(SITE_URL).origin) return '/'
+      const canonicalHost = new URL(SITE_URL).hostname
+      const apexHost = canonicalHost.replace(/^www\./i, '')
+      if (url.hostname !== canonicalHost && url.hostname !== apexHost) return '/'
       return url.pathname || '/'
     } catch {
       return '/'
